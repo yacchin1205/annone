@@ -2,8 +2,10 @@ import { start } from './comments.js';
 import { escapeHTML } from './html.js';
 import { renderers } from './renderers/index.js';
 
-export { at, held } from './file.js';
+export { classify, HEAD, mediaType } from './classify.js';
+export { held } from './file.js';
 export { memory } from './memory.js';
+export { places } from './renderers/index.js';
 export { said } from './said.js';
 
 // A path a Markdown file names has an address only where the host knows
@@ -17,7 +19,7 @@ function own(destination) {
 export async function mount({ file, host, resolve = own }) {
   const { kind } = file;
   const renderer = renderers[kind];
-  const content = await renderer.page({ name: file.name, text: file.text, url: file.url, resolve });
+  const content = await renderer.page({ name: file.name, text: file.text, url: file.url, crossOrigin: file.crossOrigin, resolve });
   document.title = file.name.slice(file.name.lastIndexOf('/') + 1);
   document.body.dataset.kind = kind;
   document.body.innerHTML = `<header><span class="path">${escapeHTML(file.name)}</span><span id="status"></span></header>

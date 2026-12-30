@@ -6,7 +6,8 @@ import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { build } from 'esbuild';
 import { chromium } from 'playwright-core';
-import { classify, HEAD, servedAs } from '../viewer/classify.js';
+import { servedAs } from '../server/served.js';
+import { classify, HEAD } from '../viewer/index.js';
 import { pdf } from './files.mjs';
 
 const root = new URL('..', import.meta.url);

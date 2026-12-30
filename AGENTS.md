@@ -42,7 +42,9 @@ The Viewer is `viewer/`. The Server is `server/`: an application that uses the V
 * `viewer/where.js` says a place in words: for the human, who sees the page, and for a reader who has only text. It needs no page.
 * `viewer/comments.js` is the comments beside the file: the list, writing one, changing and removing one, and the end of a review. It knows no kind of file and does not look into a place: it takes one from the renderer, keeps it, and hands it back to the renderer and to `where.js`.
 * `viewer/said.js` is a review as text, for an agent to read.
-* `server/app/` is a review in a chat, made with the Viewer: the page a chat is handed, how high it is, how a review is finished and kept. `server/worker.js` hands a chat that page, takes the file in and serves it.
+* `server/app/` is a review in a chat, made with the Viewer: the page a chat is handed, how high it is, how a review is finished and kept. `server/worker.js` hands a chat that page, takes the file in and serves it, under the types `server/served.js` says.
+
+The Server uses the Viewer through `viewer/index.js` alone, as any application would. How a file is fetched, kept and served is the Server's, and is not written in `viewer/`.
 
 A renderer tells the comments that the human pointed at a place, which place a comment is on while none is pointed at, and that its page is ready to be marked; the comments ask a renderer to mark a place and to go back to one. Nothing else passes between them.
 

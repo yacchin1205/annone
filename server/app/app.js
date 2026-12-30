@@ -1,5 +1,6 @@
 import { App } from '@modelcontextprotocol/ext-apps';
-import { at, memory, mount, said } from '../../viewer/index.js';
+import { mediaType, memory, mount, said } from '../../viewer/index.js';
+import { DOWNLOAD, servedAs } from '../served.js';
 import { version } from '../../package.json';
 
 // In a conversation the size is told to the chat as the content's up to a
@@ -108,6 +109,23 @@ function widener() {
   document.querySelector('header').append(button);
 }
 
+// The file as the Server keeps and serves it, for the Viewer to show.
+async function keptAt({ name, kind, url }) {
+  if (!(await fetch(url, { headers: { range: 'bytes=0-0' } })).ok) throw new Error('the file is not kept');
+  // An image served as a download is given its type back here.
+  const retyped = kind === 'image' && servedAs(name, kind) === DOWNLOAD;
+  return {
+    name,
+    kind,
+    text: async () => (await fetch(url)).text(),
+    url: retyped ? URL.createObjectURL(new Blob([await (await fetch(url)).arrayBuffer()], { type: mediaType(name) })) : url,
+    // The Server serves a file to this page alone, which it tells by the
+    // origin a browser gives when it is asked to.
+    crossOrigin: 'anonymous',
+    pdf: () => ({ url }),
+  };
+}
+
 function fail(message) {
   document.body.replaceChildren(Object.assign(document.createElement('p'), { className: 'other', textContent: message }));
 }
@@ -121,7 +139,7 @@ app.ontoolresult = async (result) => {
   }
   let kept;
   try {
-    kept = await at(file.name, file.kind, file.url);
+    kept = await keptAt(file);
   } catch (err) {
     fail('annone keeps a file for an hour, and this one is no longer there. Have it shown again.');
     return;

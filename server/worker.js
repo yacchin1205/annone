@@ -2,8 +2,8 @@ import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { version } from '../package.json';
-import { classify, HEAD, servedAs } from '../viewer/classify.js';
-import { places } from '../viewer/renderers/index.js';
+import { classify, HEAD, places } from '../viewer/index.js';
+import { DOWNLOAD, servedAs } from './served.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server';
 import { z } from 'zod';
@@ -115,7 +115,7 @@ async function serve(request, bucket, page, key) {
     'x-content-type-options': 'nosniff',
   });
   object.writeHttpMetadata(headers);
-  if (headers.get('content-type') === 'application/octet-stream') headers.set('content-disposition', 'attachment');
+  if (headers.get('content-type') === DOWNLOAD) headers.set('content-disposition', 'attachment');
   // A request for a range is answered as one, the range of the whole file
   // too: a player that is answered otherwise takes the file for one it
   // cannot move about in.

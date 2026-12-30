@@ -3,8 +3,9 @@ import { escapeHTML } from '../html.js';
 export const commentOn = 'a spot or an area of an image';
 export const hint = 'Click a spot, or drag over an area, to comment on it.';
 
-export function page({ url }) {
-  return `<div class="canvas"><img id="image" crossorigin="anonymous" src="${escapeHTML(url)}" alt=""></div>`;
+export function page({ url, crossOrigin }) {
+  const asked = crossOrigin === undefined ? '' : ` crossorigin="${escapeHTML(crossOrigin)}"`;
+  return `<div class="canvas"><img id="image"${asked} src="${escapeHTML(url)}" alt=""></div>`;
 }
 
 const clamp = (v) => Math.min(1, Math.max(0, v));

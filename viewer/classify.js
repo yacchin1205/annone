@@ -1,7 +1,4 @@
-// The type a file of each extension is served as. An SVG is not served as
-// one: opened by itself it is a document, with links to follow.
-const DOWNLOAD = 'application/octet-stream';
-const IMAGE = new Map([['.png', 'image/png'], ['.jpg', 'image/jpeg'], ['.jpeg', 'image/jpeg'], ['.gif', 'image/gif'], ['.webp', 'image/webp'], ['.svg', DOWNLOAD], ['.bmp', 'image/bmp'], ['.avif', 'image/avif']]);
+const IMAGE = new Map([['.png', 'image/png'], ['.jpg', 'image/jpeg'], ['.jpeg', 'image/jpeg'], ['.gif', 'image/gif'], ['.webp', 'image/webp'], ['.svg', 'image/svg+xml'], ['.bmp', 'image/bmp'], ['.avif', 'image/avif']]);
 const VIDEO = new Map([['.mp4', 'video/mp4'], ['.m4v', 'video/mp4'], ['.webm', 'video/webm'], ['.mov', 'video/quicktime']]);
 const AUDIO = new Map([['.mp3', 'audio/mpeg'], ['.wav', 'audio/wav'], ['.m4a', 'audio/mp4'], ['.aac', 'audio/aac'], ['.ogg', 'audio/ogg'], ['.oga', 'audio/ogg'], ['.opus', 'audio/ogg'], ['.flac', 'audio/flac']]);
 
@@ -11,21 +8,10 @@ export function mediaElement(name) {
   return '';
 }
 
-// servedAs is the type a file is served under: what annone shows it as,
-// never what would have a browser that opens the address by itself run it
-// or follow it. So a text, whatever it is written in, is plain text, and a
-// PDF, which a browser shows with its links, is a download.
-export function servedAs(name, kind) {
+// The media type of an image, a video or a sound, by the file's name.
+export function mediaType(name) {
   const e = ext(name);
-  if (kind === 'image') return IMAGE.get(e);
-  if (kind === 'media') return VIDEO.get(e) ?? AUDIO.get(e);
-  if (kind === 'pdf') return DOWNLOAD;
-  return 'text/plain; charset=utf-8';
-}
-
-// The type the page gives back to what was served as a download.
-export function ownType(name) {
-  return ext(name) === '.svg' ? 'image/svg+xml' : null;
+  return IMAGE.get(e) ?? VIDEO.get(e) ?? AUDIO.get(e);
 }
 
 const TEXT_LIMIT = 8 << 20;

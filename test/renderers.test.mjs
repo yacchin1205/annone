@@ -2,7 +2,8 @@
 // whose page is text put together here.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { classify, HEAD, servedAs } from '../viewer/classify.js';
+import { servedAs } from '../server/served.js';
+import { classify, HEAD } from '../viewer/classify.js';
 import { renderers } from '../viewer/renderers/index.js';
 
 const bytes = (text) => new TextEncoder().encode(text);

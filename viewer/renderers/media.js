@@ -4,9 +4,10 @@ import { mediaElement } from '../classify.js';
 export const commentOn = 'a moment of a video or a sound';
 export const hint = 'Pause where you want to comment; the comment is at that moment.';
 
-export function page({ name, url }) {
+export function page({ name, url, crossOrigin }) {
   const tag = mediaElement(name);
-  return `<${tag} id="media" controls preload="metadata" crossorigin="anonymous" src="${escapeHTML(url)}"></${tag}>`;
+  const asked = crossOrigin === undefined ? '' : ` crossorigin="${escapeHTML(crossOrigin)}"`;
+  return `<${tag} id="media" controls preload="metadata"${asked} src="${escapeHTML(url)}"></${tag}>`;
 }
 
 export function start(view) {
