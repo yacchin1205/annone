@@ -3,3 +3,4 @@ dist/
 .wrangler/
 captures/
 viewer/LICENSE
+*.tgz
