@@ -1,0 +1,17 @@
+{
+  "name": "annone",
+  "main": "server/worker.js",
+  // annone has one address, its own name under opeco.link, and is a Worker
+  // of its own: it shares nothing with the Worker of opeco.link but the zone.
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "annone.opeco.link", "custom_domain": true }],
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "rules": [{ "type": "Text", "globs": ["**/*.html"], "fallthrough": true }],
+  "assets": { "directory": "dist/assets" },
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "annone-files" }],
+  // The files kept are removed after an hour: see scheduled.
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "observability": { "enabled": true }
+}

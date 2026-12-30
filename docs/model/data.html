@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<!--
+  The data annone keeps and reads back, as the human and the agents agreed it is: see AGENTS.md.
+  The model is the JSON in the script element with the id "data" below, and is edited there;
+  the rest of this page only shows it. Open the page in a browser.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Data of annone</title>
+<style>
+  :root { --line: #555; --dim: 0.18; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 13px/1.35 -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: #1c1c1c; background: #fafafa; }
+  header { position: sticky; top: 0; z-index: 5; background: #fff; border-bottom: 1px solid #ccc; padding: 8px 14px; display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
+  header h1 { font-size: 15px; margin: 0 8px 0 0; }
+  header label, header button { font: inherit; }
+  header button { padding: 2px 10px; border: 1px solid #999; background: #f4f4f4; border-radius: 4px; cursor: pointer; }
+  header input[type=search] { font: inherit; padding: 2px 6px; width: 200px; }
+  .places { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+  .place { padding: 1px 8px; border: 1px solid #999; border-radius: 10px; cursor: pointer; user-select: none; }
+  .place.off { opacity: 0.35; text-decoration: line-through; }
+  #board { position: relative; padding: 24px 24px 200px; display: flex; flex-wrap: wrap; gap: 46px 70px; align-items: flex-start; }
+  #lines { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; z-index: 2; }
+  .group { border: 1px solid #888; border-radius: 10px; background: #fff; position: relative; z-index: 1; }
+  .group > h2 { margin: 0; padding: 6px 12px; font-size: 14px; cursor: pointer; user-select: none; white-space: nowrap; }
+  .group > h2 .count { color: #777; font-weight: normal; margin-left: 6px; }
+  .group > h2::before { content: "▸ "; color: #777; }
+  .group.open > h2::before { content: "▾ "; }
+  .group > .stores { display: none; padding: 6px 14px 14px; gap: 26px 190px; flex-wrap: wrap; align-items: flex-start; max-width: 1900px; }
+  .group.open > .stores { display: flex; }
+  .store { border: 1px solid #222; background: #fff; cursor: pointer; min-width: 150px; }
+  .store > .name { padding: 4px 7px; font-weight: 600; word-break: break-all; }
+  .store > .per { padding: 0 7px 4px; font-style: italic; }
+  .store > .tag { padding: 0 7px 4px; color: #444; font-size: 11px; }
+  .store > .fields { border-top: 1px solid #222; padding: 4px 7px; white-space: pre; font-size: 12px; }
+  .store > .part { margin: 0 7px 7px; }
+  .nofields .fields { display: none; }
+  .hidden { display: none !important; }
+  .picked .store:not(.selected):not(.related) { opacity: var(--dim); }
+  .picked .group:not(.touched) > h2 { opacity: 0.4; }
+  .store.selected { outline: 3px solid #d2691e; }
+  .store.related { outline: 2px solid #d2691e; }
+  #lines path { fill: none; stroke: var(--line); stroke-width: 1.3; }
+  #lines path.equal { stroke-dasharray: 6 4; }
+  #lines path.hot { stroke: #d2691e; stroke-width: 2.2; }
+  #lines path.cold { opacity: 0.12; }
+  #lines text { font-size: 11px; fill: #333; paint-order: stroke; stroke: #fff; stroke-width: 4px; }
+  #lines text.cold { opacity: 0.12; }
+  #help { color: #555; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Data of annone</h1>
+  <span>group by
+    <label><input type="radio" name="by" value="feature" checked> what it is for</label>
+    <label><input type="radio" name="by" value="where"> where it is kept</label>
+  </span>
+  <button id="open">open all</button>
+  <button id="close">close all</button>
+  <label><input type="checkbox" id="fields" checked> fields</label>
+  <input type="search" id="find" placeholder="find">
+  <span class="places" id="places"></span>
+  <span id="help">click a group to open it; click a store to see what it is related to</span>
+</header>
+<div id="board"><svg id="lines"><defs>
+  <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" style="fill:none;stroke:context-stroke;stroke-width:1.4"/></marker>
+  <marker id="diamond" viewBox="0 0 14 10" refX="1" refY="5" markerWidth="13" markerHeight="9" orient="auto-start-reverse"><path d="M1,5 L7,1 L13,5 L7,9 Z" style="fill:context-stroke;stroke:none"/></marker>
+</defs></svg></div>
+<script id="data" type="application/json">{
+ "where": {
+  "chat": {
+   "color": "#dbe9f9",
+   "label": "kept by the chat, with the view it shows a file in"
+  },
+  "conversation": {
+   "color": "#fbf3c7",
+   "label": "in the conversation, as a message of the human's"
+  },
+  "server": {
+   "color": "#f6e3d3",
+   "label": "kept by annone's server, in Cloudflare R2"
+  },
+  "part": {
+   "color": "#ffffff",
+   "label": "a part of the store that holds it"
+  }
+ },
+ "stores": [
+  {
+   "id": "view",
+   "path": "the view's state",
+   "where": "chat",
+   "per": "one per file shown for review in a conversation",
+   "fields": [
+    "version: 1",
+    "comments: Comment [*]",
+    "finished: bool"
+   ],
+   "feature": "A review in a chat"
+  },
+  {
+   "id": "comment",
+   "path": "Comment",
+   "where": "part",
+   "per": null,
+   "fields": [
+    "id: string",
+    "at: time",
+    "anchor: Anchor",
+    "body: string"
+   ],
+   "feature": "A review in a chat"
+  },
+  {
+   "id": "anchor",
+   "path": "Anchor",
+   "where": "part",
+   "per": null,
+   "fields": [
+    "in a text or a Markdown page: Lines",
+    "in an image: Spot | Area",
+    "in a PDF: page: integer from 1, with Spot | Area",
+    "in a video or a sound: Moment",
+    "in a notebook: cell: integer from 1, cell_id: string [0..1], with Lines | output: integer from 1 | neither, for the cell"
+   ],
+   "feature": "A review in a chat"
+  },
+  {
+   "id": "lines",
+   "path": "Lines",
+   "where": "part",
+   "per": null,
+   "fields": [
+    "lines: [first, last], counted from 1",
+    "quote: the text there"
+   ],
+   "feature": "A review in a chat"
+  },
+  {
+   "id": "spot",
+   "path": "Spot",
+   "where": "part",
+   "per": null,
+   "fields": [
+    "point: [x, y], in fractions of the picture from its left and its top"
+   ],
+   "feature": "A review in a chat"
+  },
+  {
+   "id": "area",
+   "path": "Area",
+   "where": "part",
+   "per": null,
+   "fields": [
+    "rect: [x, y, width, height], in fractions of the picture",
+    "quote: the text under it [0..1], of a PDF"
+   ],
+   "feature": "A review in a chat"
+  },
+  {
+   "id": "moment",
+   "path": "Moment",
+   "where": "part",
+   "per": null,
+   "fields": [
+    "time: seconds from the beginning"
+   ],
+   "feature": "A review in a chat"
+  },
+  {
+   "id": "message",
+   "path": "the review, as text",
+   "where": "conversation",
+   "per": "one per review finished",
+   "fields": [
+    "the file's name",
+    "for each comment: its place in words, the text quoted there [0..1], its body",
+    "or that the review ended with no comment"
+   ],
+   "feature": "A review in a chat"
+  },
+  {
+   "id": "told",
+   "path": "what the tool said of the file",
+   "where": "chat",
+   "per": "one per file shown for review in a conversation",
+   "fields": [
+    "name: string",
+    "kind: text | markdown | notebook | image | pdf | media",
+    "url: where annone keeps the file",
+    "pdfjs: where annone serves PDF.js"
+   ],
+   "feature": "A file shown"
+  },
+  {
+   "id": "file",
+   "path": "a file shown",
+   "where": "server",
+   "per": "one per file of a kind that is shown, as the ETag of where it was fetched tells it, for an hour",
+   "fields": [
+    "key: the digest of where it was fetched, its ETag there, its kind and the type it is served as",
+    "the file's content",
+    "the type it is served as",
+    "when it was fetched"
+   ],
+   "feature": "A file shown"
+  }
+ ],
+ "relations": [
+  {
+   "from": "comment",
+   "to": "anchor",
+   "kind": "part",
+   "label": "",
+   "tail": "",
+   "head": ""
+  },
+  {
+   "from": "anchor",
+   "to": "lines",
+   "kind": "part",
+   "label": "",
+   "tail": "",
+   "head": ""
+  },
+  {
+   "from": "anchor",
+   "to": "spot",
+   "kind": "part",
+   "label": "",
+   "tail": "",
+   "head": ""
+  },
+  {
+   "from": "anchor",
+   "to": "area",
+   "kind": "part",
+   "label": "",
+   "tail": "",
+   "head": ""
+  },
+  {
+   "from": "anchor",
+   "to": "moment",
+   "kind": "part",
+   "label": "",
+   "tail": "",
+   "head": ""
+  },
+  {
+   "from": "message",
+   "to": "view",
+   "kind": "refers",
+   "label": "tells the comments of",
+   "tail": "1",
+   "head": "1"
+  },
+  {
+   "from": "view",
+   "to": "comment",
+   "kind": "part",
+   "label": "",
+   "tail": "",
+   "head": ""
+  },
+  {
+   "from": "told",
+   "to": "file",
+   "kind": "refers",
+   "label": "is read from",
+   "tail": "*",
+   "head": "0..1"
+  }
+ ]
+}</script>
+<script>
+"use strict";
+const model = JSON.parse(document.getElementById("data").textContent);
+const board = document.getElementById("board");
+const lines = document.getElementById("lines");
+const byId = new Map(model.stores.map(s => [s.id, s]));
+const owner = new Map();  // a part's id -> the store that holds it
+const partsOf = new Map();
+for (const r of model.relations) if (r.kind === "part") {
+  owner.set(r.to, r.from);
+  if (!partsOf.has(r.from)) partsOf.set(r.from, []);
+  partsOf.get(r.from).push(r.to);
+}
+const whole = id => owner.has(id) ? whole(owner.get(id)) : id;
+const links = model.relations.filter(r => r.kind !== "part");
+const state = { by: "feature", open: new Set(), off: new Set(), find: "", picked: null };
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function storeEl(s) {
+  const place = model.where[byId.get(whole(s.id)).where];
+  const e = el("div", "store" + (owner.has(s.id) ? " part" : ""));
+  e.dataset.id = s.id;
+  const name = el("div", "name", s.path);
+  name.style.background = owner.has(s.id) ? "#fff" : place.color;
+  e.append(name);
+  if (s.per) { const per = el("div", "per", s.per); per.style.background = place.color; e.append(per); }
+  if (!owner.has(s.id)) e.append(el("div", "tag", state.by === "feature" ? place.label : s.feature));
+  if (s.fields.length) e.append(el("div", "fields", s.fields.join("\n")));
+  for (const p of partsOf.get(s.id) || []) e.append(storeEl(byId.get(p)));
+  e.addEventListener("click", ev => { ev.stopPropagation(); pick(state.picked === s.id ? null : s.id); });
+  return e;
+}
+
+function shown(s) {
+  const t = byId.get(whole(s.id));
+  if (state.off.has(t.where)) return false;
+  if (!state.find) return true;
+  const hay = id => { const x = byId.get(id); return [x.path, x.per || "", x.feature, ...x.fields, ...(partsOf.get(id) || []).map(hay)].join("\n").toLowerCase(); };
+  return hay(t.id).includes(state.find);
+}
+
+function groups() {
+  const out = new Map();
+  if (state.by === "where") for (const key of Object.keys(model.where)) if (key !== "part") out.set(model.where[key].label, []);
+  for (const s of model.stores) {
+    if (owner.has(s.id) || !shown(s)) continue;
+    const key = state.by === "feature" ? s.feature : model.where[s.where].label;
+    if (!out.has(key)) out.set(key, []);
+    out.get(key).push(s);
+  }
+  return out;
+}
+
+function render() {
+  for (const g of board.querySelectorAll(".group")) g.remove();
+  for (const [name, stores] of groups()) {
+    if (!stores.length) continue;
+    const g = el("section", "group" + (state.open.has(name) ? " open" : ""));
+    g.dataset.name = name;
+    const h = el("h2", "", name);
+    h.append(el("span", "count", String(stores.length)));
+    h.addEventListener("click", ev => { ev.stopPropagation(); state.open.has(name) ? state.open.delete(name) : state.open.add(name); render(); });
+    const body = el("div", "stores");
+    if (state.by === "where") stores.sort((a, b) => a.feature.localeCompare(b.feature));
+    for (const s of stores) body.append(storeEl(s));
+    g.append(h, body);
+    board.append(g);
+  }
+  mark();
+  requestAnimationFrame(draw);
+}
+
+// The element a store's lines end at: its own box when its group is open, else its group's name.
+function anchor(id) {
+  const t = byId.get(whole(id));
+  if (!shown(t)) return null;
+  const box = board.querySelector(`.store[data-id="${id}"]`);
+  if (!box) return null;
+  const g = box.closest(".group");
+  return g.classList.contains("open") ? box : g.querySelector("h2");
+}
+
+function related(id) {
+  const out = new Set([id]);
+  for (const r of model.relations) {
+    if (r.from === id) out.add(r.to);
+    if (r.to === id) out.add(r.from);
+  }
+  return out;
+}
+
+function pick(id) {
+  state.picked = id;
+  if (id) for (const other of related(id)) {
+    const s = byId.get(whole(other));
+    state.open.add(state.by === "feature" ? s.feature : model.where[s.where].label);
+  }
+  render();
+}
+
+function mark() {
+  board.classList.toggle("picked", !!state.picked);
+  if (!state.picked) return;
+  const rel = related(state.picked);
+  for (const e of board.querySelectorAll(".store")) {
+    e.classList.toggle("selected", e.dataset.id === state.picked);
+    e.classList.toggle("related", e.dataset.id !== state.picked && rel.has(e.dataset.id));
+    if (rel.has(e.dataset.id)) e.closest(".group").classList.add("touched");
+  }
+}
+
+function svg(tag, attrs) {
+  const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  return e;
+}
+
+function draw() {
+  for (const e of lines.querySelectorAll("path.link, text")) e.remove();
+  lines.setAttribute("width", board.scrollWidth);
+  lines.setAttribute("height", board.scrollHeight);
+  const origin = board.getBoundingClientRect();
+  const rect = e => { const r = e.getBoundingClientRect(); return { l: r.left - origin.left, r: r.right - origin.left, t: r.top - origin.top, b: r.bottom - origin.top, x: (r.left + r.right) / 2 - origin.left, y: (r.top + r.bottom) / 2 - origin.top }; };
+  const seen = new Set();
+  for (const r of links) {
+    const a = anchor(r.from), b = anchor(r.to);
+    if (!a || !b || a === b) continue;
+    const key = [...board.querySelectorAll("*")].indexOf(a) + ":" + [...board.querySelectorAll("*")].indexOf(b) + ":" + r.kind;
+    const both = a.classList.contains("store") && b.classList.contains("store");
+    if (!both && seen.has(key)) continue;
+    seen.add(key);
+    const p = rect(a), q = rect(b);
+    let d, mx, my;
+    // Two boxes far apart on one row would be joined straight through the boxes between them: bow the line over them.
+    const bow = Math.abs(p.y - q.y) < 12 && Math.max(q.l - p.r, p.l - q.r) > 300 ? -(p.b - p.t) : 0;
+    if (q.l >= p.r) { const c = (q.l - p.r) / 2; d = `M${p.r},${p.y} C${p.r + c},${p.y + bow} ${q.l - c},${q.y + bow} ${q.l},${q.y}`; mx = (p.r + q.l) / 2; my = (p.y + q.y) / 2 + bow * 0.75; }
+    else if (p.l >= q.r) { const c = (p.l - q.r) / 2; d = `M${p.l},${p.y} C${p.l - c},${p.y + bow} ${q.r + c},${q.y + bow} ${q.r},${q.y}`; mx = (p.l + q.r) / 2; my = (p.y + q.y) / 2 + bow * 0.75; }
+    else if (q.t >= p.b) { const c = (q.t - p.b) / 2; d = `M${p.x},${p.b} C${p.x},${p.b + c} ${q.x},${q.t - c} ${q.x},${q.t}`; mx = (p.x + q.x) / 2; my = (p.b + q.t) / 2; }
+    else { const c = (p.t - q.b) / 2; d = `M${p.x},${p.t} C${p.x},${p.t - c} ${q.x},${q.b + c} ${q.x},${q.b}`; mx = (p.x + q.x) / 2; my = (p.t + q.b) / 2; }
+    const hot = state.picked && (r.from === state.picked || r.to === state.picked);
+    const tone = state.picked ? (hot ? " hot" : " cold") : "";
+    const path = svg("path", { d, class: "link " + r.kind + tone });
+    if (r.kind === "refers") path.setAttribute("marker-end", "url(#arrow)");
+    lines.append(path);
+    if (both && r.label) {
+      const ends = r.tail || r.head ? ` (${r.tail || ""} → ${r.head || ""})` : "";
+      const rows = (r.label + ends).split("\n");
+      const text = svg("text", { x: mx, y: my - (rows.length - 1) * 6, "text-anchor": "middle", class: tone.trim() });
+      rows.forEach((row, i) => { const t = svg("tspan", { x: mx, dy: i ? 12 : 0 }); t.textContent = row; text.append(t); });
+      lines.append(text);
+    }
+  }
+}
+
+const places = document.getElementById("places");
+for (const [key, place] of Object.entries(model.where)) {
+  if (key === "part") continue;
+  const chip = el("span", "place", place.label);
+  chip.style.background = place.color;
+  chip.addEventListener("click", () => { state.off.has(key) ? state.off.delete(key) : state.off.add(key); chip.classList.toggle("off"); render(); });
+  places.append(chip);
+}
+for (const radio of document.querySelectorAll("input[name=by]")) radio.addEventListener("change", () => {
+  state.by = radio.value;
+  state.open.clear();
+  // What was picked stays picked: its groups in the new grouping open, and it is brought into view.
+  pick(state.picked);
+  if (state.picked) board.querySelector(".store.selected").scrollIntoView({ block: "center" });
+});
+document.getElementById("open").addEventListener("click", () => { for (const name of groups().keys()) state.open.add(name); render(); });
+document.getElementById("close").addEventListener("click", () => { state.open.clear(); render(); });
+document.getElementById("fields").addEventListener("change", ev => { board.classList.toggle("nofields", !ev.target.checked); requestAnimationFrame(draw); });
+document.getElementById("find").addEventListener("input", ev => { state.find = ev.target.value.trim().toLowerCase(); render(); });
+board.addEventListener("click", () => pick(null));
+// A view can be named in the address: #by=where&open=all&pick=<id of a store>
+const asked = new URLSearchParams(location.hash.slice(1));
+if (asked.get("by") === "where") { state.by = "where"; document.querySelector("input[name=by][value=where]").checked = true; }
+if (asked.get("open") === "all") for (const name of groups().keys()) state.open.add(name);
+if (byId.has(asked.get("pick"))) state.picked = asked.get("pick");
+if (state.picked) { pick(state.picked); board.querySelector(".store.selected").scrollIntoView({ block: "center" }); }
+window.addEventListener("resize", () => requestAnimationFrame(draw));
+render();
+</script>
+</body>
+</html>
