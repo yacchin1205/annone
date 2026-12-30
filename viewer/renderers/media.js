@@ -1,5 +1,5 @@
+import { element } from '../element.js';
 import { extension } from '../extension.js';
-import { escapeHTML } from '../html.js';
 
 const VIDEO = new Map([['.mp4', 'video/mp4'], ['.m4v', 'video/mp4'], ['.webm', 'video/webm'], ['.mov', 'video/quicktime']]);
 const AUDIO = new Map([['.mp3', 'audio/mpeg'], ['.wav', 'audio/wav'], ['.m4a', 'audio/mp4'], ['.aac', 'audio/aac'], ['.ogg', 'audio/ogg'], ['.oga', 'audio/ogg'], ['.opus', 'audio/ogg'], ['.flac', 'audio/flac']]);
@@ -17,13 +17,10 @@ function clock(seconds) {
 
 export const where = ({ time }) => 'at ' + clock(time);
 
-export function page({ file }) {
-  const tag = VIDEO.has(extension(file.name)) ? 'video' : 'audio';
-  return `<${tag} class="media" controls preload="metadata" crossorigin="anonymous" aria-label="${escapeHTML(file.name)}" src="${escapeHTML(file.url)}"></${tag}>`;
-}
-
-export function start(view) {
-  const media = view.content.querySelector('.media');
+export function render(view) {
+  const { file } = view;
+  const media = element(VIDEO.has(extension(file.name)) ? 'video' : 'audio', { class: 'media', controls: '', preload: 'metadata', crossorigin: 'anonymous', 'aria-label': file.name, src: file.url });
+  view.content.append(media);
   const pick = () => {
     if (media.paused) view.point({ time: Math.round(media.currentTime * 10) / 10 });
   };
@@ -31,7 +28,7 @@ export function start(view) {
   media.addEventListener('seeked', pick);
   return {
     // A moment has no place on the page to mark.
-    mark() {},
+    mark: () => () => {},
     reveal(anchor) {
       media.pause();
       media.currentTime = anchor.time;

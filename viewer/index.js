@@ -1,5 +1,5 @@
 import { comments } from './comments.js';
-import { escapeHTML } from './html.js';
+import { element } from './element.js';
 import { renderers } from './renderers/index.js';
 
 // The Viewer's interface: docs/model/viewer/interface.svg.
@@ -19,29 +19,49 @@ export class Viewer {
       });
       return read;
     };
-    const root = document.createElement('div');
-    root.className = 'annone';
-    root.innerHTML = `<header><span class="path">${escapeHTML(file.name)}</span><span class="tools"></span><span class="status" role="status"></span></header>
-<div class="panes"><article class="content ${file.kind}" aria-label="${escapeHTML(file.name)}">
-${await renderer.page({ file, text, links })}</article><aside class="comments" aria-label="Comments"><h2>Comments</h2><ol class="list"></ol></aside></div>`;
-    place.append(root);
+    const tools = element('span', { class: 'tools' });
+    const status = element('span', { class: 'status', role: 'status' });
+    const content = element('article', { class: `content ${file.kind}`, 'aria-label': file.name });
+    const list = element('ol', { class: 'list' });
+    const root = element('div', { class: 'annone' },
+      element('header', {}, element('span', { class: 'path' }, file.name), tools, status),
+      element('div', { class: 'panes' }, content, element('aside', { class: 'comments', 'aria-label': 'Comments' }, element('h2', {}, 'Comments'), list)));
     viewer.#root = root;
+    viewer.#tools = tools;
     viewer.#comments = comments({
       root,
+      list,
+      status,
       file,
       renderer,
-      links,
-      text,
-      pdfjs: Viewer.pdfjs,
       tell: (signal, data) => {
         for (const listener of viewer.#listeners) listener[signal](data);
       },
-      cleanup: (undo) => viewer.#cleanups.push(undo),
     }, given, permission);
+    // A renderer measures what it draws, so the file is put on the page
+    // in its place; a file that cannot be shown leaves nothing there.
+    place.append(root);
+    try {
+      viewer.#comments.start(await renderer.render({
+        root,
+        content,
+        tools,
+        file,
+        links,
+        text,
+        pdfjs: Viewer.pdfjs,
+        cleanup: (undo) => viewer.#cleanups.push(undo),
+        ...viewer.#comments.pointing,
+      }));
+    } catch (err) {
+      viewer.destroy();
+      throw err;
+    }
     return viewer;
   }
 
   #root;
+  #tools;
   #comments;
   #listeners = [];
   #cleanups = [];
@@ -55,7 +75,7 @@ ${await renderer.page({ file, text, links })}</article><aside class="comments" a
   }
 
   addTool(tool) {
-    this.#root.querySelector('header .tools').append(tool);
+    this.#tools.append(tool);
   }
 
   on(listener) {

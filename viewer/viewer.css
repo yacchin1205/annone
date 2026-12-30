@@ -67,11 +67,11 @@
 .annone .md table { border-collapse: collapse; }
 .annone .md th, .annone .md td { border: 1px solid #ccc; padding: .25em .6em; }
 .annone .md blockquote { margin: 0; padding-left: 1em; border-left: 3px solid #ccc; color: #555; }
-.annone .md [data-lines] { position: relative; cursor: pointer; border-left: 3px solid transparent; margin-left: -.75em; padding-left: .75em; }
-.annone .md [data-lines]:hover { border-left-color: #c9d6f5; }
-.annone .md [data-lines].has { border-left-color: #e6a800; }
-.annone .md [data-lines].sel { background: #fff3c4; border-left-color: #e6a800; }
-.annone .md [data-lines].focus { background: #ffe08a; }
+.annone .md .pointable { position: relative; cursor: pointer; border-left: 3px solid transparent; margin-left: -.75em; padding-left: .75em; }
+.annone .md .pointable:hover { border-left-color: #c9d6f5; }
+.annone .md .pointable.has { border-left-color: #e6a800; }
+.annone .md .pointable.sel { background: #fff3c4; border-left-color: #e6a800; }
+.annone .md .pointable.focus { background: #ffe08a; }
 
 /* image */
 .annone .canvas { position: relative; display: inline-block; max-width: 100%; cursor: crosshair; user-select: none; }

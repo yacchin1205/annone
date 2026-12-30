@@ -1,3 +1,4 @@
+import { element } from '../element.js';
 import { extension } from '../extension.js';
 import { mark, pointable, scalable, where as whereOn } from './image.js';
 
@@ -7,15 +8,15 @@ export const hint = () => 'Click a spot of a page, or drag over an area, to comm
 
 export const where = (anchor) => `page ${anchor.page}, ${whereOn(anchor)}` + (anchor.quote === undefined ? '' : `: “${anchor.quote}”`);
 
-export function page() {
-  return '<div class="pdf"><p class="other">Drawing the PDF…</p></div>';
-}
-
-export function start(view) {
+export function render(view) {
   const { content, say } = view;
-  const holder = content.querySelector('.pdf');
   const base = view.pdfjs;
   if (base === undefined) throw new Error('Viewer.pdfjs does not say where PDF.js is served');
+  const holder = element('div', { class: 'pdf' }, element('p', { class: 'other' }, 'Drawing the PDF…'));
+  content.append(holder);
+  // A page is the place of its drawing, which marks are put on.
+  const pages = [];
+  const drawings = [];
   (async () => {
     const pdfjs = await import(base + 'build/pdf.min.mjs');
     pdfjs.GlobalWorkerOptions.workerSrc = base + 'build/pdf.worker.min.mjs';
@@ -37,7 +38,9 @@ export function start(view) {
     // another scale leaves the page to the later.
     const turns = new Map();
     const tasks = new Map();
-    const draw = async (n, canvas) => {
+    const draw = async (n) => {
+      const canvas = pages[n - 1];
+      const drawing = drawings[n - 1];
       const turn = (turns.get(n) || 0) + 1;
       turns.set(n, turn);
       const before = tasks.get(n);
@@ -48,7 +51,6 @@ export function start(view) {
       const page = await doc.getPage(n);
       if (turns.get(n) !== turn) return;
       const unscaled = page.getViewport({ scale: 1 });
-      const drawing = canvas.querySelector('canvas');
       const viewport = page.getViewport({ scale: parseFloat(drawing.style.width) / unscaled.width * (window.devicePixelRatio || 1) });
       drawing.width = viewport.width;
       drawing.height = viewport.height;
@@ -66,8 +68,8 @@ export function start(view) {
       for (const entry of entries) {
         if (!entry.isIntersecting) continue;
         near.unobserve(entry.target);
-        const n = Number(entry.target.dataset.page);
-        draw(n, entry.target).catch((err) => say('page ' + n + ' could not be drawn: ' + err.message));
+        const n = pages.indexOf(entry.target) + 1;
+        draw(n).catch((err) => say('page ' + n + ' could not be drawn: ' + err.message));
       }
     }, { root: content, rootMargin: '100% 0px' });
 
@@ -95,13 +97,12 @@ export function start(view) {
       return texts.get(n);
     };
 
-    const pages = [];
     // A page's own size: a point of the PDF is 1/72 inch, and a CSS
     // pixel 1/96.
     const own = [];
     const size = (scale) => {
       pages.forEach((canvas, i) => {
-        const drawing = canvas.querySelector('canvas');
+        const drawing = drawings[i];
         const w = scale === null ? width : own[i].width * scale / 100;
         drawing.style.width = w + 'px';
         drawing.style.height = w * own[i].height / own[i].width + 'px';
@@ -114,13 +115,11 @@ export function start(view) {
       const page = await doc.getPage(n);
       const unscaled = page.getViewport({ scale: 96 / 72 });
       own.push({ width: unscaled.width, height: unscaled.height });
-      const canvas = document.createElement('div');
-      canvas.className = 'canvas page';
-      canvas.dataset.page = n;
-      const drawing = document.createElement('canvas');
-      canvas.append(drawing);
+      const drawing = element('canvas');
+      const canvas = element('div', { class: 'canvas page' }, drawing);
       holder.append(canvas);
       pages.push(canvas);
+      drawings.push(drawing);
       pointable(view, canvas, drawing, async (pointed) => {
         if ('point' in pointed) return { page: n, ...pointed };
         const quote = quoteOf(await textOf(n), pointed.rect);
@@ -143,11 +142,11 @@ export function start(view) {
 
   // The pages are there once the PDF is read; a comment on one not there
   // has nothing to be marked on.
-  const pageOf = (anchor) => content.querySelector(`.canvas[data-page="${anchor.page}"]`);
+  const pageOf = (anchor) => pages[anchor.page - 1] ?? null;
   return {
     mark(anchor, resolved) {
       const canvas = pageOf(anchor);
-      if (canvas) mark(canvas, anchor, resolved);
+      return canvas ? mark(canvas, anchor, resolved) : () => {};
     },
     reveal: pageOf,
   };
@@ -166,19 +165,23 @@ function quoteOf(text, [x, y, w, h]) {
 // one, through the text of every page.
 function toolbar(view, count, pages, textOf) {
   const { content } = view;
-  const bar = document.createElement('span');
-  bar.className = 'pdf-bar';
-  bar.innerHTML = '<button type="button" data-go="first" title="First page">«</button><button type="button" data-go="prev" title="Previous page">‹</button>' +
-    '<input class="page-no" type="number" min="1" aria-label="Page" title="Page"> / <span class="page-count"></span>' +
-    '<button type="button" data-go="next" title="Next page">›</button><button type="button" data-go="last" title="Last page">»</button>' +
-    '<input class="find" type="search" placeholder="Find in the PDF" aria-label="Find in the PDF" title="Enter for the next match, Shift+Enter for the previous">' +
-    '<button type="button" class="find-prev" title="Previous match">↑</button><button type="button" class="find-next" title="Next match">↓</button><span class="find-count"></span>';
-  view.tools.prepend(bar);
-  const pageNo = bar.querySelector('.page-no');
-  pageNo.max = count;
-  bar.querySelector('.page-count').textContent = count;
-
   let current = 1;
+  const to = (title, label, page) => {
+    const button = element('button', { type: 'button', title }, label);
+    button.addEventListener('click', () => go(page()));
+    return button;
+  };
+  const pageNo = element('input', { class: 'page-no', type: 'number', min: '1', max: String(count), 'aria-label': 'Page', title: 'Page' });
+  const find = element('input', { class: 'find', type: 'search', placeholder: 'Find in the PDF', 'aria-label': 'Find in the PDF', title: 'Enter for the next match, Shift+Enter for the previous' });
+  const before = element('button', { type: 'button', class: 'find-prev', title: 'Previous match' }, '↑');
+  const after = element('button', { type: 'button', class: 'find-next', title: 'Next match' }, '↓');
+  const found = element('span', { class: 'find-count' });
+  view.tools.prepend(element('span', { class: 'pdf-bar' },
+    to('First page', '«', () => 1), to('Previous page', '‹', () => current - 1),
+    pageNo, ' / ', element('span', { class: 'page-count' }, String(count)),
+    to('Next page', '›', () => current + 1), to('Last page', '»', () => count),
+    find, before, after, found));
+
   const showing = () => {
     const { top, bottom } = content.getBoundingClientRect();
     let lo = 0;
@@ -212,11 +215,6 @@ function toolbar(view, count, pages, textOf) {
     pageNo.value = n;
     update();
   };
-  bar.addEventListener('click', (event) => {
-    const to = event.target.dataset && event.target.dataset.go;
-    if (!to) return;
-    go({ first: 1, prev: current - 1, next: current + 1, last: count }[to]);
-  });
   pageNo.addEventListener('keydown', (event) => {
     if (event.key !== 'Enter') return;
     const n = parseInt(pageNo.value, 10);
@@ -225,15 +223,13 @@ function toolbar(view, count, pages, textOf) {
   });
   pageNo.addEventListener('blur', () => { pageNo.value = current; });
 
-  const find = bar.querySelector('.find');
-  const found = bar.querySelector('.find-count');
   let query = '';
   let hits = [];
   let at = -1;
   const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const search = async () => {
     query = find.value.trim();
-    for (const hit of content.querySelectorAll('.canvas .hit')) hit.remove();
+    for (const hit of hits) for (const box of hit.boxes) box.remove();
     hits = [];
     at = -1;
     if (!query) {
@@ -255,8 +251,7 @@ function toolbar(view, count, pages, textOf) {
           const length = p.end - p.start;
           const from = (Math.max(start, p.start) - p.start) / length;
           const to = (Math.min(end, p.end) - p.start) / length;
-          const box = document.createElement('div');
-          box.className = 'hit';
+          const box = element('div', { class: 'hit' });
           box.style.left = (p.x + p.w * from) * 100 + '%';
           box.style.top = p.y * 100 + '%';
           box.style.width = p.w * (to - from) * 100 + '%';
@@ -291,8 +286,8 @@ function toolbar(view, count, pages, textOf) {
     event.preventDefault();
     step(event.shiftKey ? -1 : 1);
   });
-  bar.querySelector('.find-next').addEventListener('click', () => step(1));
-  bar.querySelector('.find-prev').addEventListener('click', () => step(-1));
+  after.addEventListener('click', () => step(1));
+  before.addEventListener('click', () => step(-1));
   view.root.addEventListener('keydown', (event) => {
     if ((event.metaKey || event.ctrlKey) && event.key === 'f') {
       event.preventDefault();

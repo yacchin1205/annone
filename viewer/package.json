@@ -20,7 +20,7 @@
     "index.js",
     "comments.js",
     "extension.js",
-    "html.js",
+    "element.js",
     "renderers",
     "viewer.css",
     "dist"

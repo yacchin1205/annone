@@ -1,5 +1,5 @@
+import { element } from '../element.js';
 import { extension } from '../extension.js';
-import { escapeHTML } from '../html.js';
 
 export const hint = () => 'Click a line number to comment on it; shift-click to extend the range.';
 
@@ -20,59 +20,72 @@ export const shows = (name) => EXTENSIONS.has(extension(name));
 
 export const where = ({ lines: [first, last] }) => (first === last ? `line ${first}` : `lines ${first}–${last}`);
 
-export function renderLines(source) {
-  const lines = (source.endsWith('\n') ? source.slice(0, -1) : source).split('\n');
-  const rows = lines.map((line, i) =>
-    `<tr><td class="n" data-line="${i + 1}"><button type="button" aria-label="Line ${i + 1}">${i + 1}</button></td><td class="c">${escapeHTML(line)}</td></tr>\n`);
-  return `<table class="text">${rows.join('')}</table>`;
+// The lines of a text, without one for its final newline.
+export function linesOf(source) {
+  return (source.endsWith('\n') ? source.slice(0, -1) : source).split('\n');
 }
 
-export async function page({ text }) {
-  return renderLines(await text());
+// A drag that selects text ends in a click; it is a selection to copy,
+// not a place to comment on, and opening the composer would drop it.
+export function selecting(within) {
+  const s = window.getSelection();
+  return s !== null && !s.isCollapsed && within.contains(s.anchorNode);
 }
 
-export function row(scope, n) {
-  const number = scope.querySelector(`td.n[data-line="${n}"]`);
-  return number ? number.parentNode : null;
-}
-
-// The innermost blocks over the lines, not the list or the quote that
-// contains them as well.
-export function blocksOver(scope, lines) {
-  const over = (block) => {
-    const [from, to] = block.dataset.lines.split('-').map(Number);
-    return from <= lines[1] && to >= lines[0];
+// copier gives what copies a text for the human, saying so on the button
+// that was pressed.
+export function copier(view) {
+  return (text, button) => {
+    navigator.clipboard.writeText(text).then(() => {
+      const label = button.textContent;
+      button.textContent = 'Copied';
+      setTimeout(() => { button.textContent = label; }, 1200);
+    }, (err) => view.say('Copying failed: ' + err.message));
   };
-  return Array.from(scope.querySelectorAll('[data-lines]')).filter((block) =>
-    over(block) && !Array.from(block.querySelectorAll('[data-lines]')).some(over));
 }
 
-// lines makes the texts on a page take comments on their lines. A page may
-// hold several texts, a notebook's cells and what they printed: scopeAt
-// says which one an element is in, and anchored makes the anchor of lines
-// in it.
-export function lines(view, { scopeAt, anchored }) {
-  const { content, say } = view;
+export function copyFile(view) {
+  const copy = copier(view);
+  const whole = element('button', { type: 'button', class: 'copy', title: 'Copy the whole file as it is' }, 'Copy file');
+  whole.addEventListener('click', () => {
+    view.text().then((text) => copy(text, whole), (err) => view.say('Copying failed: ' + err.message));
+  });
+  return whole;
+}
 
-  // A drag that selects text ends in a click; it is a selection to copy,
-  // not a block to comment on, and opening the composer would drop it.
-  const selecting = () => {
-    const s = window.getSelection();
-    return s !== null && !s.isCollapsed && content.contains(s.anchorNode);
-  };
+// lined puts a text on the page by its lines and lets the human point at
+// them; anchored makes the anchor of a range of its lines. A page may
+// hold several, a notebook's cells and what they printed.
+export function lined(view, source, anchored) {
+  const rows = [];
+  const numbers = [];
+  const cells = [];
+  const lineOf = new WeakMap();
+  const body = element('tbody');
+  linesOf(source).forEach((line, i) => {
+    const button = element('button', { type: 'button', 'aria-label': `Line ${i + 1}` }, String(i + 1));
+    const number = element('td', { class: 'n' }, button);
+    const cell = element('td', { class: 'c' }, line);
+    const row = element('tr', {}, number, cell);
+    lineOf.set(number, i + 1);
+    lineOf.set(button, i + 1);
+    rows.push(row);
+    numbers.push(number);
+    cells.push(cell);
+    body.append(row);
+  });
+  const table = element('table', { class: 'text' }, body);
 
-  // A text on the page is a table, a row per line, and the browser's own
-  // copy of one leaves the empty lines out: so what is selected is copied
-  // as its lines, cut where the selection is.
-  content.addEventListener('copy', (event) => {
+  // A row per line, and the browser's own copy of the table leaves the
+  // empty lines out: so what is selected is copied as its lines, cut
+  // where the selection is.
+  table.addEventListener('copy', (event) => {
     const s = window.getSelection();
     if (!s.rangeCount) return;
     const range = s.getRangeAt(0);
-    const at = range.commonAncestorContainer;
-    const table = (at.nodeType === Node.ELEMENT_NODE ? at : at.parentNode).closest('table.text');
-    if (!table) return;
+    if (!table.contains(range.commonAncestorContainer)) return;
     const copied = [];
-    for (const cell of table.querySelectorAll('td.c')) {
+    for (const cell of cells) {
       if (!range.intersectsNode(cell)) continue;
       const part = document.createRange();
       part.selectNodeContents(cell);
@@ -85,83 +98,45 @@ export function lines(view, { scopeAt, anchored }) {
     event.preventDefault();
   });
 
-  const copy = (text, button) => {
-    navigator.clipboard.writeText(text).then(() => {
-      const label = button.textContent;
-      button.textContent = 'Copied';
-      setTimeout(() => { button.textContent = label; }, 1200);
-    }, (err) => say('Copying failed: ' + err.message));
-  };
-  const whole = document.createElement('button');
-  whole.type = 'button';
-  whole.className = 'copy';
-  whole.textContent = 'Copy file';
-  whole.title = 'Copy the whole file as it is';
-  whole.addEventListener('click', () => {
-    view.text().then((text) => copy(text, whole), (err) => say('Copying failed: ' + err.message));
-  });
-  view.tools.append(whole);
-  for (const pre of content.querySelectorAll('.md pre')) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'copy copy-block';
-    button.textContent = 'Copy';
-    button.addEventListener('click', (event) => {
-      event.stopPropagation();
-      copy(pre.querySelector('code') ? pre.querySelector('code').textContent : pre.textContent, button);
-    });
-    pre.append(button);
-  }
-
-  const select = (scope, from, to) => {
-    view.point(anchored(scope, [from, to]), () => {
-      for (let n = from; n <= to; n++) row(scope, n).classList.add('sel');
+  const select = (from, to) => {
+    view.point(anchored([from, to]), () => {
+      const picked = rows.slice(from - 1, to);
+      for (const row of picked) row.classList.add('sel');
+      return () => { for (const row of picked) row.classList.remove('sel'); };
     });
   };
   let last = null;
-  let lastScope = null;
-  content.addEventListener('click', (event) => {
-    const number = event.target.closest('td.n');
-    if (!number) return;
-    const scope = scopeAt(number);
-    const n = Number(number.dataset.line);
-    if (event.shiftKey && last !== null && scope === lastScope) {
-      select(scope, Math.min(last, n), Math.max(last, n));
+  table.addEventListener('click', (event) => {
+    const n = lineOf.get(event.target);
+    if (n === undefined) return;
+    if (event.shiftKey && last !== null) {
+      select(Math.min(last, n), Math.max(last, n));
     } else {
       last = n;
-      lastScope = scope;
-      select(scope, n, n);
+      select(n, n);
     }
   });
 
-  content.addEventListener('click', (event) => {
-    if (event.target.closest('a') || event.target.closest('button') || selecting()) return;
-    const block = event.target.closest('[data-lines]');
-    if (!block) return;
-    const [from, to] = block.dataset.lines.split('-').map(Number);
-    view.point(anchored(scopeAt(block), [from, to]), () => block.classList.add('sel'));
-  });
-
+  // A file changed since a comment was made may no longer have its lines.
+  const row = (n) => rows[n - 1] ?? null;
   return {
-    mark(scope, over) {
-      for (let n = over[0]; n <= over[1]; n++) {
-        const r = row(scope, n);
-        if (r) r.querySelector('.n').classList.add('has');
-      }
-      for (const block of blocksOver(scope, over)) block.classList.add('has');
+    element: table,
+    row,
+    mark([from, to]) {
+      const marked = numbers.slice(from - 1, to);
+      for (const number of marked) number.classList.add('has');
+      return () => { for (const number of marked) number.classList.remove('has'); };
     },
-    // A Markdown page keeps its source hidden: the block is what is seen then.
-    reveal(scope, over) {
-      const r = row(scope, over[0]);
-      return r && !r.closest('[hidden]') ? r : blocksOver(scope, over)[0] || null;
-    },
+    reveal: ([from]) => row(from),
   };
 }
 
-export function start(view) {
-  const text = lines(view, { scopeAt: () => view.content, anchored: (scope, range) => ({ lines: range }) });
+export async function render(view) {
+  const text = lined(view, await view.text(), (lines) => ({ lines }));
+  view.tools.append(copyFile(view));
+  view.content.append(text.element);
   return {
-    mark: (anchor) => text.mark(view.content, anchor.lines),
-    reveal: (anchor) => text.reveal(view.content, anchor.lines),
+    mark: (anchor) => text.mark(anchor.lines),
+    reveal: (anchor) => text.reveal(anchor.lines),
   };
 }

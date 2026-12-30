@@ -1,5 +1,5 @@
+import { element } from '../element.js';
 import { extension } from '../extension.js';
-import { escapeHTML } from '../html.js';
 
 const TYPES = new Map([['.png', 'image/png'], ['.jpg', 'image/jpeg'], ['.jpeg', 'image/jpeg'], ['.gif', 'image/gif'], ['.webp', 'image/webp'], ['.svg', 'image/svg+xml'], ['.bmp', 'image/bmp'], ['.avif', 'image/avif']]);
 
@@ -16,18 +16,11 @@ export function where(shape) {
   return `area at (${x}, ${y}) ${w} × ${h}`;
 }
 
-// The file may be served from another origin, to this page alone: so it is
-// asked for as such a file is.
-export function page({ file }) {
-  return `<div class="canvas"><img class="image" crossorigin="anonymous" src="${escapeHTML(file.url)}" alt="${escapeHTML(file.name)}"></div>`;
-}
-
 const clamp = (v) => Math.min(1, Math.max(0, v));
 const round = (values) => values.map((v) => Math.round(v * 1000) / 1000);
 
 function place(canvas, anchor, className) {
-  const el = document.createElement('div');
-  el.className = className;
+  const el = element('div', { class: className });
   if ('point' in anchor) {
     el.classList.add('point');
     el.style.left = anchor.point[0] * 100 + '%';
@@ -39,10 +32,11 @@ function place(canvas, anchor, className) {
     el.style.height = anchor.rect[3] * 100 + '%';
   }
   canvas.append(el);
+  return () => el.remove();
 }
 
 export function mark(canvas, anchor, resolved) {
-  place(canvas, anchor, 'mark' + (resolved ? ' resolved' : ''));
+  return place(canvas, anchor, 'mark' + (resolved ? ' resolved' : ''));
 }
 
 // pointable makes a picture take a spot or an area, and anchored makes the
@@ -74,14 +68,11 @@ export function pointable(view, canvas, picture, anchored) {
 
 export function scalable(view, { what, steps, shown, part, size }) {
   const { content, say } = view;
-  const bar = document.createElement('span');
-  bar.className = 'zoom-bar';
-  bar.innerHTML = '<button type="button" class="zoom-fit"></button><button type="button" class="zoom-out" title="Smaller">−</button>' +
-    '<input class="zoom" inputmode="numeric" aria-label="Scale" title="Scale, in percent of the ' + what + '\'s own size"><span>%</span>' +
-    '<button type="button" class="zoom-in" title="Larger">+</button>';
-  view.tools.append(bar);
-  const fit = bar.querySelector('.zoom-fit');
-  const field = bar.querySelector('.zoom');
+  const fit = element('button', { type: 'button', class: 'zoom-fit' });
+  const smaller = element('button', { type: 'button', class: 'zoom-out', title: 'Smaller' }, '−');
+  const field = element('input', { class: 'zoom', inputmode: 'numeric', 'aria-label': 'Scale', title: `Scale, in percent of the ${what}'s own size` });
+  const larger = element('button', { type: 'button', class: 'zoom-in', title: 'Larger' }, '+');
+  view.tools.append(element('span', { class: 'zoom-bar' }, fit, smaller, field, element('span', {}, '%'), larger));
   let scale = null; // percent of the picture's own size, or null when fitted
   const name = () => {
     fit.textContent = scale === null ? 'Actual size' : 'Fit';
@@ -108,11 +99,11 @@ export function scalable(view, { what, steps, shown, part, size }) {
     content.scrollBy(dx, dy);
   };
   fit.addEventListener('click', () => set(scale === null ? 100 : null));
-  bar.querySelector('.zoom-in').addEventListener('click', () => {
+  larger.addEventListener('click', () => {
     const from = scale === null ? Math.round(shown()) : scale;
     set(steps.find((s) => s > from) || steps[steps.length - 1]);
   });
-  bar.querySelector('.zoom-out').addEventListener('click', () => {
+  smaller.addEventListener('click', () => {
     const from = scale === null ? Math.round(shown()) : scale;
     set(steps.slice().reverse().find((s) => s < from) || steps[0]);
   });
@@ -131,9 +122,12 @@ export function scalable(view, { what, steps, shown, part, size }) {
   name();
 }
 
-export function start(view) {
-  const image = view.content.querySelector('.image');
-  const canvas = view.content.querySelector('.canvas');
+// The file may be served from another origin, to this page alone: so it is
+// asked for as such a file is.
+export function render(view) {
+  const image = element('img', { class: 'image', crossorigin: 'anonymous', src: view.file.url, alt: view.file.name });
+  const canvas = element('div', { class: 'canvas' }, image);
+  view.content.append(canvas);
   pointable(view, canvas, image, (anchor) => anchor);
   const scaled = () => scalable(view, {
     what: 'image',

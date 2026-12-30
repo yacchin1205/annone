@@ -1,15 +1,17 @@
+import { element } from './element.js';
+
 // The comments beside the file. What the human does here is told to the
 // application and changes nothing by itself: the comments shown are those
 // the application gives.
-export function comments({ root, file, renderer, links, text, pdfjs, tell, cleanup }, given, permitted) {
-  const content = root.querySelector('.content');
-  const list = root.querySelector('.comments .list');
-  const status = root.querySelector('.status');
+export function comments({ root, list, status, file, renderer, tell }, given, permitted) {
   let comments = given;
   let permission = permitted;
+  let page = null; // the file as the renderer put it on the page
   let selection = null; // the place being commented on
   let resting = null;
-  let showSelection = () => {};
+  let hideSelection = () => {};
+  let unmark = [];
+  let focused = null;
   let composer = null;
   let editing = null; // the comment being edited, and its text so far
   let deleting = null;
@@ -20,116 +22,83 @@ export function comments({ root, file, renderer, links, text, pdfjs, tell, clean
   }
 
   function draft() {
-    const present = (composer !== null && composer.querySelector('textarea').value.trim() !== '') || editing !== null;
+    const present = (composer !== null && composer.field.value.trim() !== '') || editing !== null;
     if (present === drafted) return;
     drafted = present;
     tell('draft', { present });
   }
 
   function unselect() {
-    for (const el of content.querySelectorAll('.mark.sel')) el.remove();
-    for (const el of content.querySelectorAll('.sel')) el.classList.remove('sel');
-    showSelection = () => {};
+    hideSelection();
+    hideSelection = () => {};
   }
 
   function compose() {
     if (composer === null) {
-      composer = document.createElement('form');
-      composer.className = 'composer';
-      composer.setAttribute('aria-label', 'New comment');
-      composer.innerHTML = '<p class="where"></p><textarea aria-label="Your comment" placeholder="Your comment"></textarea><div class="tools"><button type="submit">Save</button><button type="button" class="cancel">Cancel</button></div>';
-      list.before(composer);
-      composer.addEventListener('submit', (event) => {
+      const where = element('p', { class: 'where' });
+      const field = element('textarea', { 'aria-label': 'Your comment', placeholder: 'Your comment' });
+      const cancel = element('button', { type: 'button', class: 'cancel' }, 'Cancel');
+      const form = element('form', { class: 'composer', 'aria-label': 'New comment' }, where, field, element('div', { class: 'tools' }, element('button', { type: 'submit' }, 'Save'), cancel));
+      composer = { form, where, field };
+      list.before(form);
+      form.addEventListener('submit', (event) => {
         event.preventDefault();
         save();
       });
-      composer.querySelector('.cancel').addEventListener('click', clearSelection);
-      composer.querySelector('textarea').addEventListener('input', draft);
-      composer.querySelector('textarea').addEventListener('keydown', (event) => {
+      cancel.addEventListener('click', clearSelection);
+      field.addEventListener('input', draft);
+      field.addEventListener('keydown', (event) => {
         if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') save();
       });
     }
-    composer.querySelector('.where').textContent = 'Comment on ' + renderer.where(selection);
-    composer.querySelector('textarea').focus();
+    composer.where.textContent = 'Comment on ' + renderer.where(selection);
+    composer.field.focus();
+  }
+
+  function uncompose() {
+    composer.form.remove();
+    composer = null;
   }
 
   function clearSelection() {
     selection = resting;
-    if (composer !== null && resting === null) {
-      composer.remove();
-      composer = null;
-    }
-    if (composer !== null) composer.querySelector('textarea').value = '';
+    if (composer !== null && resting === null) uncompose();
+    if (composer !== null) composer.field.value = '';
     unselect();
     render();
     draft();
   }
 
   function save() {
-    const body = composer.querySelector('textarea').value.trim();
+    const body = composer.field.value.trim();
     if (!body) return;
     const anchor = selection;
     clearSelection();
     tell('addition', { anchor, body });
   }
 
-  const page = renderer.start({
-    root,
-    content,
-    tools: root.querySelector('header .tools'),
-    file,
-    links,
-    text,
-    pdfjs,
-    say,
-    cleanup,
-    point(anchor, show = () => {}) {
-      if (!permission.commenting) return;
-      unselect();
-      selection = anchor;
-      showSelection = show;
-      show();
-      compose();
-    },
-    // The place a comment is on while none is pointed at.
-    rest(anchor) {
-      resting = anchor;
-      if (!permission.commenting) return;
-      selection = anchor;
-      compose();
-    },
-    redraw: render,
-  });
-
   function button(label, act) {
-    const el = document.createElement('button');
-    el.type = 'button';
-    el.textContent = label;
+    const el = element('button', { type: 'button' }, label);
     el.addEventListener('click', act);
     return el;
   }
 
   function render() {
     list.replaceChildren();
-    for (const el of content.querySelectorAll('.has')) el.classList.remove('has');
-    for (const mark of content.querySelectorAll('.mark')) mark.remove();
+    for (const undo of unmark) undo();
+    unmark = [];
+    let editField = null;
     for (const comment of comments) {
-      const item = document.createElement('li');
+      const item = element('li');
       if (comment.resolved) item.classList.add('resolved');
       const place = button(renderer.where(comment.anchor) + ' · ' + new Date(comment.time).toLocaleString(), () => reveal(comment.anchor));
       place.className = 'where';
       item.append(place);
-      if (comment.fileHash !== file.hash) {
-        const stale = document.createElement('span');
-        stale.className = 'stale';
-        stale.textContent = 'file changed since';
-        item.append(stale);
-      }
-      const tools = document.createElement('div');
-      tools.className = 'tools';
+      if (comment.fileHash !== file.hash) item.append(element('span', { class: 'stale' }, 'file changed since'));
+      const tools = element('div', { class: 'tools' });
       if (editing !== null && editing.id === comment.id) {
-        const field = document.createElement('textarea');
-        field.setAttribute('aria-label', 'Comment');
+        const field = element('textarea', { 'aria-label': 'Comment' });
+        editField = field;
         field.value = editing.text;
         field.addEventListener('input', () => { editing.text = field.value; });
         tools.append(button('Save', () => {
@@ -146,10 +115,7 @@ export function comments({ root, file, renderer, links, text, pdfjs, tell, clean
         }));
         item.append(field, tools);
       } else {
-        const body = document.createElement('div');
-        body.className = 'body';
-        body.textContent = comment.body;
-        item.append(body);
+        item.append(element('div', { class: 'body' }, comment.body));
         if (deleting === comment.id) {
           // The deletion is confirmed in the comment's own place: the frame
           // a page is shown in may not open a dialog.
@@ -162,20 +128,16 @@ export function comments({ root, file, renderer, links, text, pdfjs, tell, clean
           }));
         } else {
           if (permission.resolving) {
-            const label = document.createElement('label');
-            const check = document.createElement('input');
-            check.type = 'checkbox';
+            const check = element('input', { type: 'checkbox' });
             check.checked = comment.resolved;
             check.addEventListener('change', () => tell('resolution', { id: comment.id, resolved: check.checked }));
-            label.append(check, ' resolved');
-            tools.append(label);
+            tools.append(element('label', {}, check, ' resolved'));
           }
           if (permission.commenting) {
             tools.append(button('Edit', () => {
               editing = { id: comment.id, text: comment.body };
-              render();
+              render().focus();
               draft();
-              list.querySelector('textarea').focus();
             }), button('Delete', () => {
               deleting = comment.id;
               render();
@@ -185,23 +147,19 @@ export function comments({ root, file, renderer, links, text, pdfjs, tell, clean
         if (tools.childNodes.length) item.append(tools);
       }
       list.append(item);
-      page.mark(comment.anchor, comment.resolved);
+      unmark.push(page.mark(comment.anchor, comment.resolved));
     }
-    showSelection();
-    if (!comments.length && permission.commenting) {
-      const hint = document.createElement('p');
-      hint.className = 'hint';
-      hint.textContent = renderer.hint();
-      list.append(hint);
-    }
+    if (!comments.length && permission.commenting) list.append(element('p', { class: 'hint' }, renderer.hint()));
+    // The field of the comment being edited, where there is one.
+    return editField;
   }
 
   function reveal(anchor) {
-    for (const el of content.querySelectorAll('.focus')) el.classList.remove('focus');
-    const target = page.reveal(anchor);
-    if (!target) return;
-    target.classList.add('focus');
-    target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    if (focused) focused.classList.remove('focus');
+    focused = page.reveal(anchor);
+    if (!focused) return;
+    focused.classList.add('focus');
+    focused.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
 
   function permit() {
@@ -216,16 +174,39 @@ export function comments({ root, file, renderer, links, text, pdfjs, tell, clean
     selection = null;
     editing = null;
     deleting = null;
-    if (composer !== null) {
-      composer.remove();
-      composer = null;
-    }
+    if (composer !== null) uncompose();
     unselect();
   }
 
-  permit();
-  render();
   return {
+    // What the renderer is given to let the human point at a place. show
+    // shows the place as pointed at and gives what takes that back.
+    pointing: {
+      say,
+      point(anchor, show = () => () => {}) {
+        if (!permission.commenting) return;
+        unselect();
+        selection = anchor;
+        hideSelection = show();
+        compose();
+      },
+      // The place a comment is on while none is pointed at.
+      rest(anchor) {
+        resting = anchor;
+        if (!permission.commenting) return;
+        selection = anchor;
+        compose();
+      },
+      // For a renderer whose places come after it has returned.
+      redraw() {
+        if (page !== null) render();
+      },
+    },
+    start(shown) {
+      page = shown;
+      permit();
+      render();
+    },
     setComments(next) {
       comments = next;
       if (editing !== null && !comments.some((comment) => comment.id === editing.id)) editing = null;
