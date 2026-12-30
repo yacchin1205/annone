@@ -44,11 +44,12 @@
   <!-- What each actor can do: a line joins an actor to a use case -->
   <g class="can">
     <line x1="118" y1="270" x2="262" y2="190"/>
-    <line x1="118" y1="285" x2="270" y2="400"/>
-    <line x1="118" y1="300" x2="270" y2="490"/>
+    <line x1="118" y1="285" x2="268" y2="335"/>
+    <line x1="118" y1="300" x2="270" y2="470"/>
     <line x1="922" y1="240" x2="780" y2="95"/>
     <line x1="922" y1="255" x2="785" y2="190"/>
     <line x1="922" y1="270" x2="790" y2="300"/>
+    <line x1="922" y1="285" x2="790" y2="400"/>
   </g>
 
   <!-- A use case needs another done first -->
@@ -56,12 +57,14 @@
   <text class="small" x="470" y="134">«requires»</text>
   <path class="requires" d="M540,190 H506"/>
   <text class="small" x="523" y="180">«requires»</text>
-  <path class="requires" d="M440,372 L560,322"/>
-  <text class="small" x="470" y="338">«requires»</text>
-  <path class="requires" d="M470,470 L610,330"/>
-  <text class="small" x="580" y="410">«requires»</text>
-  <path class="requires" d="M380,372 V222"/>
-  <text class="small" x="340" y="300">«requires»</text>
+  <path class="requires" d="M380,302 V222"/>
+  <text class="small" x="340" y="268">«requires»</text>
+  <path class="requires" d="M490,322 L540,308"/>
+  <text class="small" x="512" y="296">«requires»</text>
+  <path class="requires" d="M470,352 L560,384"/>
+  <text class="small" x="500" y="388">«requires»</text>
+  <path class="requires" d="M490,462 L556,418"/>
+  <text class="small" x="540" y="458">«requires»</text>
 
   <!-- The use cases -->
   <ellipse class="usecase" cx="670" cy="92" rx="115" ry="28"/>
@@ -76,14 +79,18 @@
   <text x="665" y="204">each comment with its place</text>
 
   <ellipse class="usecase" cx="665" cy="300" rx="125" ry="30"/>
-  <text x="665" y="296">Decide what else the human</text>
-  <text x="665" y="314">may do there</text>
+  <text x="665" y="296">Tell the human which comments</text>
+  <text x="665" y="314">the file has changed since</text>
 
-  <ellipse class="usecase" cx="380" cy="400" rx="115" ry="28"/>
-  <text x="380" y="405">Mark a comment resolved</text>
+  <ellipse class="usecase" cx="665" cy="400" rx="125" ry="30"/>
+  <text x="665" y="396">Decide what else the human</text>
+  <text x="665" y="414">may do there</text>
 
-  <ellipse class="usecase" cx="380" cy="490" rx="115" ry="28"/>
-  <text x="380" y="495">Copy the file</text>
+  <ellipse class="usecase" cx="380" cy="330" rx="115" ry="28"/>
+  <text x="380" y="335">Mark a comment resolved</text>
+
+  <ellipse class="usecase" cx="380" cy="470" rx="115" ry="28"/>
+  <text x="380" y="475">Copy the file</text>
 
   <!-- What this diagram is held to -->
   <path class="note" d="M150,580 H878 L890,592 V652 H150 Z M878,580 V592 H890"/>

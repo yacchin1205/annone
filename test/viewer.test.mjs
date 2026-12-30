@@ -118,6 +118,20 @@ test('a comment is being written while its text is not saved, and edited while i
   await page.close();
 });
 
+test('a comment the application says the file has changed since is shown as one, for the human to tell before resolving it', async () => {
+  const at = '2026-12-30T00:00:00Z';
+  const page = await show('notes.txt', 'one\ntwo\n', undefined, '?resolve', [
+    { id: 'a', at, anchor: { lines: [1, 1], quote: 'one' }, body: 'made before the file changed', stale: true },
+    { id: 'b', at, anchor: { lines: [2, 2], quote: 'two' }, body: 'made on the file as it is' },
+  ]);
+  assert.deepEqual(await page.locator('#list li').evaluateAll((items) => items.map((li) => [li.querySelector('.body').textContent, li.classList.contains('stale')])), [
+    ['made before the file changed', true],
+    ['made on the file as it is', false],
+  ]);
+  assert.match(await page.locator('#list li.stale .where').evaluate((el) => getComputedStyle(el, '::after').content), /file changed since/);
+  await page.close();
+});
+
 test('a comment is not marked resolved where the host does not ask for that', async () => {
   const page = await show('notes.txt', 'one\ntwo\n');
   await page.locator('td.n[data-line="1"]').click();
