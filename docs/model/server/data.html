@@ -1,13 +1,13 @@
 <!DOCTYPE html>
 <!--
-  The data annone keeps and reads back, as the human and the agents agreed it is: see AGENTS.md.
+  The data annone Server keeps and reads back, as the human and the agents agreed it is: see AGENTS.md.
   The model is the JSON in the script element with the id "data" below, and is edited there;
   the rest of this page only shows it. Open the page in a browser.
 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Data of annone</title>
+<title>Data of annone Server</title>
 <style>
   :root { --line: #555; --dim: 0.18; }
   * { box-sizing: border-box; }
@@ -52,7 +52,7 @@
 </head>
 <body>
 <header>
-  <h1>Data of annone</h1>
+  <h1>Data of annone Server</h1>
   <span>group by
     <label><input type="radio" name="by" value="feature" checked> what it is for</label>
     <label><input type="radio" name="by" value="where"> where it is kept</label>
@@ -200,7 +200,7 @@
    "where": "server",
    "per": "one per file of a kind that is shown, as the ETag of where it was fetched tells it, for an hour",
    "fields": [
-    "key: the digest of where it was fetched, its ETag there, its kind and the type it is served as",
+    "key: what tells the file apart: where it was fetched, its ETag there, and what it is shown as",
     "the file's content",
     "the type it is served as",
     "when it was fetched"

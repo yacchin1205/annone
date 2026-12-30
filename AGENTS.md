@@ -13,28 +13,36 @@ An agent leans the other way, and that is where slop comes from. Whether a chang
 
 ## The agreed models
 
-Two models in `docs/model/` say what the human and the agents agreed annone is. Read them before you design a change.
+The models in `docs/model/` say what the human and the agents agreed annone is. Read them before you design a change. A change is first said as a change of a model, and agreed there; what the code is to do follows from that, not the other way round.
 
-* `usecase.svg`: who can do what with annone.
-* `data.html`, to open in a browser: every piece of data annone keeps and reads back, with where it is kept, its fields, and how the pieces relate. What a comment's place is, in each kind of file, is here.
+* `architecture.svg`: what annone is made of, the Viewer and the Server, and what each answers for.
+* `viewer/usecase.svg`: who can do what with the Viewer.
+* `server/usecase.svg`: who can do what with the Server.
+* `server/data.html`, to open in a browser: every piece of data the Server keeps and reads back, with where it is kept, its fields, and how the pieces relate.
+
+The Viewer is a library: annone's Server uses it, and so can an application of its own, such as IsoTTY. What can be done with it is the Viewer's to say; which of that the human may do is for the application that uses it, and the Server lets them do less than the Viewer can. The Viewer keeps nothing, so it has no data model: the Server's holds what the Server keeps.
 
 What follows from these models may be done. What does not follow from them is not put into `main`, a release or the documents until the human has agreed to the change of the model it needs: say what the model lacks, and propose that change. Trying something out, a prototype or an investigation, is not held back by this.
 
 ## Keeping them true
 
-* A change that adds, removes or changes data annone keeps changes `data.html` in the same change. The model is the JSON in the page's `data` script element and is edited there; nothing generates it. Open the page to see that it still shows.
-* `data.html` holds what is kept and read back, and nothing else: no behaviour, no path of a request, nothing held only in memory, however useful it seems to say there. What is kept to run the service and not to do what annone does, the log Cloudflare keeps of the server's requests, is not in it either.
-* The use case diagram says who can do what, and nothing else: a kind of file, or a chat or another application that shows the viewer, gets no ellipse of its own. The SVG file is the diagram and is edited by hand; nothing generates it.
+* A change that adds, removes or changes data the Server keeps changes `server/data.html` in the same change. The model is the JSON in the page's `data` script element and is edited there; nothing generates it. Open the page to see that it still shows.
+* `server/data.html` holds what is kept and read back, and nothing else: no behaviour, no path of a request, nothing held only in memory, however useful it seems to say there. What is kept to run the service and not to do what annone does, the log Cloudflare keeps of the server's requests, is not in it either.
+* A use case diagram says who can do what, and nothing else: a kind of file, a chat or a way of pointing at a place gets no ellipse of its own. The SVG file is the diagram and is edited by hand; nothing generates it.
+* The architecture diagram says what annone is made of and what each part answers for, and nothing else: no file of the code, no way a thing is done. It too is edited by hand.
+* A model is changed when what annone is to be was decided, not because the code changed.
 * Where you find the code and a model apart, tell the human; do not quietly bend one to the other.
 
 ## The parts and their jobs
+
+The Viewer is `viewer/`. The Server is `server/`: an application that uses the Viewer, as another would.
 
 * `viewer/classify.js` tells what kind of file a file is.
 * `viewer/renderers/`, a file per kind of file, shows such a file: it makes the page of it and, since only what made a page knows what is on it, says where on the page the human pointed, marks a place a comment is on, and goes back to a place. One renderer uses another where a file holds what the other shows: a notebook's cell is a text or a Markdown page, and a PDF's page is pointed at as an image is.
 * `viewer/where.js` says a place in words: for the human, who sees the page, and for a reader who has only text. It needs no page.
 * `viewer/comments.js` is the comments beside the file: the list, writing one, changing and removing one, and the end of a review. It knows no kind of file and does not look into a place: it takes one from the renderer, keeps it, and hands it back to the renderer and to `where.js`.
 * `viewer/said.js` is a review as text, for an agent to read.
-* `app/` is the viewer as the page a chat is handed, and `server/` the server that hands a chat that page and a file.
+* `server/app/` is a review in a chat, made with the Viewer: the page a chat is handed, how high it is, how a review is finished and kept. `server/worker.js` hands a chat that page, takes the file in and serves it.
 
 A renderer tells the comments that the human pointed at a place, which place a comment is on while none is pointed at, and that its page is ready to be marked; the comments ask a renderer to mark a place and to go back to one. Nothing else passes between them.
 

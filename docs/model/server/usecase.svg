@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 470" width="1040" height="470" role="img" aria-labelledby="title">
-  <title id="title">Who can do what with annone</title>
+  <title id="title">Who can do what with annone Server</title>
   <!--
-    The use cases of annone, as the human and the agents agreed them: see AGENTS.md.
+    The use cases of annone Server, as the human and the agents agreed them: see AGENTS.md.
     This file is the diagram itself and is edited here; nothing generates it.
   -->
   <style>
@@ -25,7 +25,7 @@
 
   <!-- The system -->
   <rect class="system" x="200" y="30" width="640" height="310" rx="14"/>
-  <text class="name" x="240" y="54">annone</text>
+  <text class="name" x="262" y="54">annone Server</text>
 
   <!-- The actors -->
   <g class="actor">
@@ -68,6 +68,6 @@
   <!-- What this diagram is held to -->
   <path class="note" d="M150,370 H878 L890,382 V442 H150 Z M878,370 V382 H890"/>
   <text class="creed" x="164" y="392">This diagram says who can do what, and nothing else.</text>
-  <text class="creed" x="164" y="410">A kind of file, or a chat or another application that shows the viewer, gets no ellipse of its own, however much one</text>
-  <text class="creed" x="164" y="428">wants to speak of it here: it is a way one of these is done, and belongs below this diagram.</text>
+  <text class="creed" x="164" y="410">A kind of file or a chat gets no ellipse of its own, however much one wants to speak of it here:</text>
+  <text class="creed" x="164" y="428">it is a way one of these is done, and belongs below this diagram.</text>
 </svg>

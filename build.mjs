@@ -7,8 +7,8 @@ import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } f
 rmSync('dist', { recursive: true, force: true });
 mkdirSync('dist/assets/pdfjs/build', { recursive: true });
 
-const script = (await build({ entryPoints: ['app/app.js'], bundle: true, format: 'iife', minify: true, write: false })).outputFiles[0].text;
-const style = readFileSync('viewer/viewer.css', 'utf8') + readFileSync('app/app.css', 'utf8');
+const script = (await build({ entryPoints: ['server/app/app.js'], bundle: true, format: 'iife', minify: true, write: false })).outputFiles[0].text;
+const style = readFileSync('viewer/viewer.css', 'utf8') + readFileSync('server/app/app.css', 'utf8');
 writeFileSync('dist/app.html', `<!doctype html>
 <html>
 <head>

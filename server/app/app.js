@@ -1,6 +1,6 @@
 import { App } from '@modelcontextprotocol/ext-apps';
-import { at, memory, mount, said } from '../viewer/index.js';
-import { version } from '../package.json';
+import { at, memory, mount, said } from '../../viewer/index.js';
+import { version } from '../../package.json';
 
 // In a conversation the size is told to the chat as the content's up to a
 // limit, not taken from the content alone: a long file would push the
