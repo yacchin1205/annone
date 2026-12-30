@@ -88,4 +88,5 @@ test('a block of Markdown is the source lines it was written on, without the emp
 test('what a cell printed is read as a terminal would show it: without the escapes that colour it, and a line written over is the last that was written', () => {
   assert.equal(terminalText('loading <1>\n  5%\r 50%\r100%\n'), 'loading <1>\n100%');
   assert.equal(terminalText('\u001b[31mValueError\u001b[0m: bad'), 'ValueError: bad');
+  assert.equal(terminalText('one\r\ntwo\n'), 'one\ntwo');
 });

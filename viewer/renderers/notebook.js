@@ -34,8 +34,8 @@ const PICTURED = new Set(['image/svg+xml', 'image/png', 'image/jpeg', 'image/gif
 
 export function terminalText(text) {
   const lines = text.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '').split('\n').map((line) => {
-    const at = line.replace(/\r+$/, '').lastIndexOf('\r');
-    return at >= 0 ? line.slice(at + 1) : line;
+    const written = line.replace(/\r+$/, '');
+    return written.slice(written.lastIndexOf('\r') + 1);
   });
   const joined = lines.join('\n');
   return joined.endsWith('\n') ? joined.slice(0, -1) : joined;
