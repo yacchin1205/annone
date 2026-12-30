@@ -31,11 +31,11 @@
     "prepack": "node build.mjs && cp ../LICENSE LICENSE"
   },
   "dependencies": {
-    "markdown-it": "^14.1.0"
+    "markdown-it": "^14.1.0",
+    "pdfjs-dist": "6.5.438"
   },
   "devDependencies": {
     "esbuild": "^0.25.0",
-    "pdfjs-dist": "^6.5.438",
     "playwright-core": "^1.66.1"
   }
 }

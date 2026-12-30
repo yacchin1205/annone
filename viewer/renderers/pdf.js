@@ -15,6 +15,7 @@ export function start(view) {
   const { content, say } = view;
   const holder = content.querySelector('.pdf');
   const base = view.pdfjs;
+  if (base === undefined) throw new Error('Viewer.pdfjs does not say where PDF.js is served');
   (async () => {
     const pdfjs = await import(base + 'build/pdf.min.mjs');
     pdfjs.GlobalWorkerOptions.workerSrc = base + 'build/pdf.worker.min.mjs';

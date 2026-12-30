@@ -33,43 +33,45 @@
   <rect width="1280" height="980" fill="#fff"/>
 
   <!-- Viewer -->
-  <rect class="box" x="30" y="40" width="390" height="210"/>
+  <rect class="box" x="30" y="40" width="390" height="234"/>
   <text class="name" x="225" y="62">Viewer</text>
   <line class="rule" x1="30" y1="72" x2="420" y2="72"/>
-  <text class="static" x="42" y="94">show(place: Element, file: File, comments: Comment [*],</text>
-  <text class="static" x="58" y="112">permission: Permission, links: LinkResolver): Viewer</text>
-  <text class="static" x="42" y="134">kindOf(name: String): Kind</text>
-  <text x="42" y="158">setComments(comments: Comment [*])</text>
-  <text x="42" y="178">setPermission(permission: Permission)</text>
-  <text x="42" y="198">addTool(tool: Element)</text>
-  <text x="42" y="218">on(listener: Listener)</text>
-  <text x="42" y="238">destroy()</text>
+  <text class="static" x="42" y="92">pdfjs: String</text>
+  <line class="rule" x1="30" y1="100" x2="420" y2="100"/>
+  <text class="static" x="42" y="118">show(place: Element, file: File, comments: Comment [*],</text>
+  <text class="static" x="58" y="136">permission: Permission, links: LinkResolver): Viewer</text>
+  <text class="static" x="42" y="158">kindOf(name: String): Kind</text>
+  <text x="42" y="182">setComments(comments: Comment [*])</text>
+  <text x="42" y="202">setPermission(permission: Permission)</text>
+  <text x="42" y="222">addTool(tool: Element)</text>
+  <text x="42" y="242">on(listener: Listener)</text>
+  <text x="42" y="262">destroy()</text>
 
   <!-- Listener -->
-  <rect class="box" x="30" y="280" width="390" height="160"/>
-  <text class="key" x="225" y="298">«interface»</text>
-  <text class="name" x="225" y="316">Listener</text>
-  <line class="rule" x1="30" y1="324" x2="420" y2="324"/>
-  <text x="42" y="346">«signal» Addition()</text>
-  <text x="42" y="366">«signal» Revision()</text>
-  <text x="42" y="386">«signal» Removal()</text>
-  <text x="42" y="406">«signal» Resolution()</text>
-  <text x="42" y="426">«signal» Draft()</text>
+  <rect class="box" x="30" y="304" width="390" height="160"/>
+  <text class="key" x="225" y="322">«interface»</text>
+  <text class="name" x="225" y="340">Listener</text>
+  <line class="rule" x1="30" y1="348" x2="420" y2="348"/>
+  <text x="42" y="370">«signal» Addition()</text>
+  <text x="42" y="390">«signal» Revision()</text>
+  <text x="42" y="410">«signal» Removal()</text>
+  <text x="42" y="430">«signal» Resolution()</text>
+  <text x="42" y="450">«signal» Draft()</text>
 
   <!-- LinkResolver -->
-  <rect class="box" x="30" y="480" width="390" height="76"/>
-  <text class="key" x="225" y="498">«interface»</text>
-  <text class="name" x="225" y="516">LinkResolver</text>
-  <line class="rule" x1="30" y1="524" x2="420" y2="524"/>
-  <text x="42" y="546">resolveLink(path: String, type: LinkType): String [0..1]</text>
+  <rect class="box" x="30" y="504" width="390" height="76"/>
+  <text class="key" x="225" y="522">«interface»</text>
+  <text class="name" x="225" y="540">LinkResolver</text>
+  <line class="rule" x1="30" y1="548" x2="420" y2="548"/>
+  <text x="42" y="570">resolveLink(path: String, type: LinkType): String [0..1]</text>
 
   <!-- LinkType -->
-  <rect class="box" x="30" y="596" width="150" height="84"/>
-  <text class="key" x="105" y="614">«enumeration»</text>
-  <text class="name" x="105" y="632">LinkType</text>
-  <line class="rule" x1="30" y1="640" x2="180" y2="640"/>
-  <text x="42" y="658">image</text>
-  <text x="42" y="674">link</text>
+  <rect class="box" x="30" y="620" width="150" height="84"/>
+  <text class="key" x="105" y="638">«enumeration»</text>
+  <text class="name" x="105" y="656">LinkType</text>
+  <line class="rule" x1="30" y1="664" x2="180" y2="664"/>
+  <text x="42" y="682">image</text>
+  <text x="42" y="698">link</text>
 
   <!-- File -->
   <rect class="box" x="470" y="40" width="290" height="110"/>
@@ -230,12 +232,12 @@
   <text class="on" x="310" y="18">«use»</text>
 
   <!-- Usage: the interfaces the Viewer requires -->
-  <path class="dep" d="M120,250 V280"/>
-  <text class="on" x="128" y="270">«use»</text>
-  <path class="dep" d="M30,210 H18 V518 H30"/>
-  <text class="on" x="36" y="470">«use»</text>
-  <path class="dep" d="M100,556 V596"/>
-  <text class="on" x="108" y="582">«use»</text>
+  <path class="dep" d="M120,274 V304"/>
+  <text class="on" x="128" y="294">«use»</text>
+  <path class="dep" d="M30,210 H18 V542 H30"/>
+  <text class="on" x="36" y="494">«use»</text>
+  <path class="dep" d="M100,580 V620"/>
+  <text class="on" x="108" y="606">«use»</text>
 
   <!-- Send: the signals the Viewer sends -->
   <path class="depline" d="M30,120 H8 V842 H895"/>

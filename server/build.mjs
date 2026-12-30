@@ -3,6 +3,8 @@
 // loads only for a PDF.
 import { build } from 'esbuild';
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 rmSync('dist', { recursive: true, force: true });
@@ -25,7 +27,8 @@ writeFileSync('dist/app.html', `<!doctype html>
 // PDF.js as isotty's viewer has it: the library and its worker, the
 // character maps and the standard fonts for a PDF that does not embed its
 // fonts, and the decoders' script versions with their licences.
-const pdfjs = fileURLToPath(new URL('.', import.meta.resolve('pdfjs-dist/package.json')));
+// The PDF.js the Viewer depends on, found from where the Viewer is.
+const pdfjs = dirname(createRequire(import.meta.resolve('annone')).resolve('pdfjs-dist/package.json')) + '/';
 for (const file of ['pdf.min.mjs', 'pdf.worker.min.mjs']) cpSync(pdfjs + 'build/' + file, 'dist/assets/pdfjs/build/' + file);
 cpSync(pdfjs + 'cmaps', 'dist/assets/pdfjs/cmaps', { recursive: true });
 cpSync(pdfjs + 'standard_fonts', 'dist/assets/pdfjs/standard_fonts', { recursive: true });
