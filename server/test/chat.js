@@ -8,7 +8,7 @@ window.chat = async ({ width, page, result, viewState }) => {
   const frame = document.createElement('iframe');
   frame.style.cssText = `display:block;border:0;width:${width}px;height:0`;
   document.body.append(frame);
-  const said = { messages: [], states: [], sizes: [] };
+  const said = { messages: [], states: [], sizes: [], links: [] };
   const bridge = new AppBridge(null, { name: 'test-chat', version: '0' }, { viewState: { maxBytes: 65536 } }, { hostContext: { viewState: viewState ?? null, displayMode: 'inline', availableDisplayModes: ['inline', 'fullscreen'] } });
   bridge.onsizechange = (size) => {
     said.sizes.push(size);
@@ -26,6 +26,7 @@ window.chat = async ({ width, page, result, viewState }) => {
     return { mode };
   };
   bridge.onsetviewstate = async ({ state }) => { said.states.push(state); return {}; };
+  bridge.onopenlink = async ({ url }) => { said.links.push(url); return {}; };
   bridge.oninitialized = () => bridge.sendToolResult(result);
   // The chat listens before the view is loaded: the view speaks first.
   await bridge.connect(new PostMessageTransport(frame.contentWindow, frame.contentWindow));

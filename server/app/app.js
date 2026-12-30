@@ -81,7 +81,17 @@ async function show(file, before) {
   const finish = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Finish review' });
   const note = Object.assign(document.createElement('span'), { id: 'note' });
   note.setAttribute('role', 'status');
-  bar.append(finish, note);
+  // Where the human learns whose service this is, and reads its privacy
+  // policy. A link in a chat's frame goes nowhere by itself: the chat is
+  // asked to open it.
+  const service = new URL(file.url).origin;
+  const about = Object.assign(document.createElement('a'), { id: 'about', href: service + '/', textContent: 'Powered by ' + new URL(service).host });
+  about.addEventListener('click', async (event) => {
+    event.preventDefault();
+    const { isError } = await app.openLink({ url: about.href });
+    if (isError) note.textContent = `The chat did not open ${about.href}`;
+  });
+  bar.append(finish, note, about);
   document.body.replaceChildren(place, bar);
 
   Viewer.pdfjs = file.pdfjs;

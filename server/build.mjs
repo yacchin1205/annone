@@ -2,6 +2,7 @@
 // what a chat is handed, and PDF.js as files of its own, which the page
 // loads only for a PDF.
 import { build } from 'esbuild';
+import markdownit from 'markdown-it';
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
@@ -40,3 +41,22 @@ cpSync(pdfjs + 'LICENSE', 'dist/assets/pdfjs/LICENSE');
 // The page is in a frame of another origin, which a script is loaded
 // into only when the server says any origin may.
 writeFileSync('dist/assets/_headers', '/pdfjs/*\n  Access-Control-Allow-Origin: *\n  X-Content-Type-Options: nosniff\n');
+
+// The service's own pages, for a human who follows the view's link to it:
+// what annone is, and the privacy policy as the repository has it.
+const page = (title, body) => `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${title}</title>
+<style>${readFileSync('pages.css', 'utf8')}</style>
+</head>
+<body>
+<main>
+${body}</main>
+</body>
+</html>
+`;
+writeFileSync('dist/assets/index.html', page('annone', readFileSync('index.html', 'utf8')));
+writeFileSync('dist/assets/privacy.html', page('annone Privacy Policy', markdownit().render(readFileSync('../PRIVACY.md', 'utf8'))));

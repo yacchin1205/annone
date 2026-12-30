@@ -8,6 +8,7 @@ body { display: flex; flex-direction: column; font-family: system-ui, sans-serif
 #bar { flex: none; box-sizing: border-box; height: 2.75em; display: flex; gap: 1em; align-items: center; padding: 0 1em; border-top: 1px solid #ddd; background: #fafafa; font-size: 1em; }
 #bar button { font: inherit; font-size: .9em; padding: .2em .8em; cursor: pointer; }
 #bar #note { font-size: .9em; color: #555; }
+#bar #about { margin-left: auto; font-size: .8em; color: #555; white-space: nowrap; }
 .notice { margin: 1em; color: #444; }
 /* Out of the conversation's flow the page fills the room the chat gives
    it, however short the file. */

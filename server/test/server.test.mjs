@@ -159,6 +159,24 @@ test('the agent shows the human a file to review, the human comments on its line
   await shown(page);
 });
 
+test('the human reaches from the view what annone is and its privacy policy', async (t) => {
+  const { page, view } = await show(t, 'notes.txt', 'one\n');
+  await view.getByRole('link', { name: `Powered by ${url.host}` }).click();
+  await page.waitForFunction(() => window.said.links.length === 1);
+  const [address] = await page.evaluate(() => window.said.links);
+  assert.equal(address, url.origin + '/');
+  // What the chat opens for the human, in a browser of theirs.
+  const browserPage = await page.context().newPage();
+  await browserPage.goto(address);
+  await browserPage.getByRole('heading', { name: 'annone' }).waitFor();
+  await browserPage.getByRole('link', { name: 'Privacy Policy' }).click();
+  await browserPage.getByRole('heading', { name: 'annone Privacy Policy' }).waitFor();
+  await browserPage.getByText('served for one hour after it is stored').waitFor();
+  await browserPage.getByRole('link', { name: 'github.com/yacchin1205/annone/issues' }).waitFor();
+  await browserPage.close();
+  await shown(page);
+});
+
 test('the human sees a file of each kind the Server takes', async (t) => {
   const markdown = await show(t, 'report.md', '# Report\n\nA paragraph.\n');
   await markdown.view.getByRole('heading', { name: 'Report' }).waitFor();
