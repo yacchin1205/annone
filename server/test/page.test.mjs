@@ -8,9 +8,9 @@ import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { build } from 'esbuild';
 import { chromium } from 'playwright-core';
-import { servedAs } from '../server/served.js';
-import { Viewer } from '../viewer/index.js';
-import { pdf } from './files.mjs';
+import { Viewer } from 'annone';
+import { servedAs } from '../served.js';
+import { pdf } from '../../test/files.mjs';
 
 const root = new URL('..', import.meta.url);
 const types = { '.mjs': 'text/javascript', '.js': 'text/javascript' };

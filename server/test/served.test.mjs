@@ -1,7 +1,7 @@
 // How the Server serves a file it keeps.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { servedAs } from '../server/served.js';
+import { servedAs } from '../served.js';
 
 test('a kept file is served as what it is shown as, and as nothing a browser would run or follow', () => {
   for (const [name, kind, type] of [

@@ -1,0 +1,25 @@
+{
+  "name": "annone-server",
+  "version": "2026.12.0",
+  "private": true,
+  "description": "annone for chats: shows a file an agent hands it to the human in the chat, and hands the agent the human's review",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node build.mjs && node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "^2.2.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "annone": "^2026.12.0",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "pdfjs-dist": "^6.5.438",
+    "playwright-core": "^1.66.1",
+    "wrangler": "^4.177.0"
+  }
+}

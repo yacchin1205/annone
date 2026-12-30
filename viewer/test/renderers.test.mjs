@@ -2,9 +2,9 @@
 // made of a file, for the kinds whose page is text put together here.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { extension } from '../viewer/extension.js';
-import { Viewer } from '../viewer/index.js';
-import { renderers } from '../viewer/renderers/index.js';
+import { extension } from '../extension.js';
+import { Viewer } from '../index.js';
+import { renderers } from '../renderers/index.js';
 
 const row = (n, text) => `<tr><td class="n" data-line="${n}"><button type="button" aria-label="Line ${n}">${n}</button></td><td class="c">${text}</td></tr>`;
 

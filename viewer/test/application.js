@@ -1,7 +1,8 @@
 // An application that uses the Viewer as any would, for the tests to drive:
 // it keeps the comments, as an application does, and records every signal
-// the Viewer sends it.
-import { Viewer } from '../viewer/index.js';
+// the Viewer sends it. It is served to the browser as it is written, with
+// the Viewer beside it as the one file the package gives out: no bundler.
+import { Viewer } from './annone.js';
 
 Viewer.pdfjs = '/pdfjs/';
 

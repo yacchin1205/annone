@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto';
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { version } from '../package.json';
-import { Viewer } from '../viewer/index.js';
+import { Viewer } from 'annone';
+import { version } from './package.json';
 import { DOWNLOAD, servedAs } from './served.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server';
 import { z } from 'zod';
-import viewer from '../dist/app.html';
+import viewer from './dist/app.html';
 
 // A chat keeps the viewer's page under its name. The number in the name
 // is of what the page and a tool's result agree on, and is raised by hand

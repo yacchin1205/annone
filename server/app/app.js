@@ -1,8 +1,8 @@
 import { App } from '@modelcontextprotocol/ext-apps';
 import { Document, isScalar, visit } from 'yaml';
-import { Viewer } from '../../viewer/index.js';
+import { Viewer } from 'annone';
 import { DOWNLOAD, servedAs } from '../served.js';
-import { version } from '../../package.json';
+import { version } from '../package.json';
 
 // In a conversation the size is told to the chat as the content's up to a
 // limit, not taken from the content alone: a long file would push the

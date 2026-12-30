@@ -6,11 +6,12 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
-import { build } from 'esbuild';
 import { chromium } from 'playwright-core';
-import { pdf, wav, webm } from './files.mjs';
+import { fileURLToPath } from 'node:url';
+import { pdf, wav, webm } from '../../test/files.mjs';
 
 const root = new URL('..', import.meta.url);
+const pdfjs = new URL('.', import.meta.resolve('pdfjs-dist/package.json'));
 const types = { '.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html' };
 let server, browser, origin;
 const complaints = [];
@@ -21,8 +22,6 @@ const films = process.env.ANNONE_TEST_FILMS;
 let film;
 
 before(async () => {
-  const bundle = await build({ entryPoints: [new URL('test/application.js', root).pathname], bundle: true, format: 'esm', write: false });
-  const application = bundle.outputFiles[0].text;
   server = createServer((req, res) => {
     const path = new URL(req.url, 'http://x').pathname;
     // The policy isotty's viewer is served under, with what a page that
@@ -33,19 +32,22 @@ before(async () => {
       res.end('<!doctype html><meta charset="utf-8"><title>The application</title><link rel="stylesheet" href="/viewer.css"><link rel="stylesheet" href="/application.css"><body><p id="before">The application\'s own, above.</p><div id="place"></div><p id="after">The application\'s own, below.</p><script type="module" src="/application.js"></script>');
     } else if (path === '/application.js') {
       res.setHeader('content-type', 'text/javascript');
-      res.end(application);
+      res.end(readFileSync(new URL('test/application.js', root)));
+    } else if (path === '/annone.js') {
+      res.setHeader('content-type', 'text/javascript');
+      res.end(readFileSync(new URL('dist/annone.js', root)));
     } else if (path === '/application.css') {
       res.setHeader('content-type', 'text/css');
       res.end('#place { height: 700px; } body:has(#caption) { padding-top: 3em; } #caption { position: fixed; left: 0; right: 0; top: 0; margin: 0; padding: .7em 1em; background: rgba(0, 0, 0, .85); color: #fff; font: 18px system-ui, sans-serif; z-index: 10; }');
     } else if (path === '/viewer.css') {
       res.setHeader('content-type', 'text/css');
-      res.end(readFileSync(new URL('viewer/viewer.css', root)));
+      res.end(readFileSync(new URL('viewer.css', root)));
     } else if (path === '/figure.svg') {
       res.setHeader('content-type', 'image/svg+xml');
       res.end('<svg xmlns="http://www.w3.org/2000/svg" width="60" height="30"><rect width="60" height="30" fill="#080"/></svg>');
     } else if (path.startsWith('/pdfjs/') && !path.includes('..')) {
       res.setHeader('content-type', types[path.slice(path.lastIndexOf('.'))] ?? 'application/octet-stream');
-      res.end(readFileSync(new URL('node_modules/pdfjs-dist/' + path.slice('/pdfjs/'.length), root)));
+      res.end(readFileSync(new URL(path.slice('/pdfjs/'.length), pdfjs)));
     } else {
       res.statusCode = path === '/favicon.ico' ? 204 : 404;
       res.end();

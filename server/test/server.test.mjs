@@ -11,7 +11,7 @@ import { mkdirSync, renameSync } from 'node:fs';
 import { build } from 'esbuild';
 import { chromium } from 'playwright-core';
 import { createTestHarness } from 'wrangler';
-import { pdf, webm } from './files.mjs';
+import { pdf, webm } from '../../test/files.mjs';
 
 const root = new URL('..', import.meta.url);
 // Where the chat keeps the files of a conversation, and gives them to a

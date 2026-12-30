@@ -1,6 +1,6 @@
 {
   "name": "annone",
-  "main": "server/worker.js",
+  "main": "worker.js",
   // annone has one address, its own name under opeco.link, and is a Worker
   // of its own: it shares nothing with the Worker of opeco.link but the zone.
   "workers_dev": false,

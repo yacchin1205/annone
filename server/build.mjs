@@ -3,12 +3,13 @@
 // loads only for a PDF.
 import { build } from 'esbuild';
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 rmSync('dist', { recursive: true, force: true });
 mkdirSync('dist/assets/pdfjs/build', { recursive: true });
 
-const script = (await build({ entryPoints: ['server/app/app.js'], bundle: true, format: 'iife', minify: true, write: false })).outputFiles[0].text;
-const style = readFileSync('viewer/viewer.css', 'utf8') + readFileSync('server/app/app.css', 'utf8');
+const script = (await build({ entryPoints: ['app/app.js'], bundle: true, format: 'iife', minify: true, write: false })).outputFiles[0].text;
+const style = readFileSync(fileURLToPath(import.meta.resolve('annone/viewer.css')), 'utf8') + readFileSync('app/app.css', 'utf8');
 writeFileSync('dist/app.html', `<!doctype html>
 <html>
 <head>
@@ -24,7 +25,7 @@ writeFileSync('dist/app.html', `<!doctype html>
 // PDF.js as isotty's viewer has it: the library and its worker, the
 // character maps and the standard fonts for a PDF that does not embed its
 // fonts, and the decoders' script versions with their licences.
-const pdfjs = 'node_modules/pdfjs-dist/';
+const pdfjs = fileURLToPath(new URL('.', import.meta.resolve('pdfjs-dist/package.json')));
 for (const file of ['pdf.min.mjs', 'pdf.worker.min.mjs']) cpSync(pdfjs + 'build/' + file, 'dist/assets/pdfjs/build/' + file);
 cpSync(pdfjs + 'cmaps', 'dist/assets/pdfjs/cmaps', { recursive: true });
 cpSync(pdfjs + 'standard_fonts', 'dist/assets/pdfjs/standard_fonts', { recursive: true });

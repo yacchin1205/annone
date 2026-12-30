@@ -1,33 +1,11 @@
 {
-  "name": "annone",
-  "version": "2026.12.0",
-  "description": "A viewer in which a human points at a place in a file and comments on it, for an AI to read",
-  "type": "module",
-  "license": "MIT",
-  "repository": "github:yacchin1205/annone",
-  "exports": {
-    ".": "./viewer/index.js",
-    "./viewer.css": "./viewer/viewer.css"
-  },
-  "files": [
+  "name": "annone-repository",
+  "private": true,
+  "workspaces": [
     "viewer",
-    "dist"
+    "server"
   ],
   "scripts": {
-    "build": "node build.mjs",
-    "test": "node build.mjs && node --test test/*.test.mjs"
-  },
-  "dependencies": {
-    "@modelcontextprotocol/ext-apps": "^2.2.0",
-    "@modelcontextprotocol/sdk": "^1.32.3",
-    "markdown-it": "^14.1.0",
-    "yaml": "^2.9.1",
-    "zod": "^4.6.7"
-  },
-  "devDependencies": {
-    "esbuild": "^0.25.0",
-    "pdfjs-dist": "^6.5.438",
-    "playwright-core": "^1.66.1",
-    "wrangler": "^4.177.0"
+    "test": "npm test --workspaces"
   }
 }

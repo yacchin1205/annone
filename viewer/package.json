@@ -1,0 +1,41 @@
+{
+  "name": "annone",
+  "version": "2026.12.0",
+  "description": "A viewer in which a human points at a place in a file and comments on it, for an AI to read",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yacchin1205/annone.git",
+    "directory": "viewer"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./viewer.css": "./viewer.css",
+    "./dist/annone.js": "./dist/annone.js"
+  },
+  "unpkg": "./dist/annone.js",
+  "jsdelivr": "./dist/annone.js",
+  "files": [
+    "index.js",
+    "comments.js",
+    "extension.js",
+    "html.js",
+    "renderers",
+    "viewer.css",
+    "dist"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node build.mjs && node --test test/*.test.mjs",
+    "prepack": "node build.mjs && cp ../LICENSE LICENSE"
+  },
+  "dependencies": {
+    "markdown-it": "^14.1.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "pdfjs-dist": "^6.5.438",
+    "playwright-core": "^1.66.1"
+  }
+}
