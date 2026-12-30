@@ -1,9 +1,15 @@
+import { extension } from '../extension.js';
 import { escapeHTML } from '../html.js';
 import { renderMarkdown } from './markdown.js';
-import { lines, renderLines } from './text.js';
+import { lines, renderLines, where as whereLines } from './text.js';
 
-export const commentOn = 'a cell of a Jupyter notebook, lines of its source or one of its outputs';
-export const hint = 'Click the label of a cell or an output to comment on it, or a line number of code or a paragraph of Markdown for a part of a cell.';
+export const shows = (name) => extension(name) === '.ipynb';
+export const hint = () => 'Click a line number of code or of what a cell printed, or a paragraph of Markdown, to comment on it; a figure or a table by its label.';
+
+export function where(anchor) {
+  if (anchor.part === 'source') return `cell ${anchor.cell}, ${whereLines(anchor)}`;
+  return `cell ${anchor.cell}, output ${anchor.output}` + (anchor.lines === undefined ? '' : `, ${whereLines(anchor)}`);
+}
 
 function multiline(value) {
   if (typeof value === 'string') return value;
@@ -44,13 +50,18 @@ function dataURL(mediaType, text) {
 // that runs no script and loads nothing from elsewhere.
 const FRAME_POLICY = "default-src 'none'; img-src data:; style-src 'unsafe-inline'";
 
-function renderOutput(o, resolve) {
+// An output that is text is shown by its lines, as a text is, and takes a
+// comment on them; a figure or a table has none, and is pointed at whole.
+const lined = (html) => ({ html, lined: true });
+const whole = (html) => ({ html, lined: false });
+
+function renderOutput(o, links) {
   switch (o.output_type) {
     case 'stream':
-      return `<pre class="stream ${escapeHTML(o.name || '')}">${escapeHTML(terminalText(multiline(o.text)))}</pre>`;
+      return lined(`<div class="stream ${escapeHTML(o.name || '')}">${renderLines(terminalText(multiline(o.text)))}</div>`);
     case 'error': {
       const text = o.traceback && o.traceback.length ? o.traceback.join('\n') : `${o.ename}: ${o.evalue}`;
-      return `<pre class="error">${escapeHTML(terminalText(text))}</pre>`;
+      return lined(`<div class="error">${renderLines(terminalText(text))}</div>`);
     }
     case 'display_data':
     case 'execute_result':
@@ -60,25 +71,25 @@ function renderOutput(o, resolve) {
       const text = multiline(data[mediaType]);
       if (mediaType === 'text/html') {
         const doc = `<meta http-equiv="Content-Security-Policy" content="${FRAME_POLICY}">${text}`;
-        return `<iframe class="html" sandbox="allow-same-origin" srcdoc="${escapeHTML(doc)}"></iframe>`;
+        return whole(`<iframe class="html" sandbox="allow-same-origin" srcdoc="${escapeHTML(doc)}"></iframe>`);
       }
-      if (PICTURED.has(mediaType)) return `<img src="${escapeHTML(dataURL(mediaType, text))}" alt="">`;
-      if (mediaType === 'text/markdown') return `<div class="md">${renderMarkdown(text, resolve)}</div>`;
-      if (mediaType === 'text/plain') return `<pre>${escapeHTML(terminalText(text))}</pre>`;
-      return `<p class="other">This output (${escapeHTML(Object.keys(data).join(', '))}) is not shown here.</p>`;
+      if (PICTURED.has(mediaType)) return whole(`<img src="${escapeHTML(dataURL(mediaType, text))}" alt="">`);
+      if (mediaType === 'text/markdown') return lined(`<div class="md">${renderMarkdown(text, links)}</div>`);
+      if (mediaType === 'text/plain') return lined(renderLines(terminalText(text)));
+      return whole(`<p class="other">This output (${escapeHTML(Object.keys(data).join(', '))}) is not shown here.</p>`);
     }
     default:
-      return `<p class="other">This output (${escapeHTML(o.output_type)}) is not shown here.</p>`;
+      return whole(`<p class="other">This output (${escapeHTML(o.output_type)}) is not shown here.</p>`);
   }
 }
 
-function renderNotebook(nb, resolve) {
+function renderNotebook(nb, links) {
   let out = '';
   (nb.cells || []).forEach((c, i) => {
     const n = i + 1;
     let label = `[${n}] ${c.cell_type}`;
     if (c.cell_type === 'code' && c.execution_count !== null && c.execution_count !== undefined) label += ` · In [${c.execution_count}]`;
-    out += `<section class="cell ${escapeHTML(c.cell_type)}" data-cell="${n}" data-cell-id="${escapeHTML(c.id || '')}"><div class="label">${escapeHTML(label)}</div>`;
+    out += `<section class="cell ${escapeHTML(c.cell_type)}" data-cell="${n}"><div class="label">${escapeHTML(label)}</div><div class="source">`;
     const source = multiline(c.source);
     if (c.cell_type === 'markdown') {
       const attached = c.attachments || {};
@@ -87,47 +98,45 @@ function renderNotebook(nb, resolve) {
         const mediaType = Object.keys(types).find((t) => PICTURED.has(t));
         return mediaType ? dataURL(mediaType, multiline(types[mediaType])) : '';
       };
-      out += `<div class="md">${renderMarkdown(source, resolve, attachments)}</div>`;
+      out += `<div class="md">${renderMarkdown(source, links, attachments)}</div>`;
     } else if (source !== '') {
-      out += renderLines(source, '');
+      out += renderLines(source);
     }
+    out += '</div>';
     (c.outputs || []).forEach((o, j) => {
       const m = j + 1;
-      let body;
+      let shown;
       try {
-        body = renderOutput(o, resolve);
+        shown = renderOutput(o, links);
       } catch (err) {
         throw new Error(`cell ${n} output ${m}: ${err.message}`);
       }
-      out += `<div class="output" data-output="${m}"><div class="label">output ${m}</div>${body}</div>`;
+      const label = shown.lined ? `<div class="label">output ${m}</div>` : `<button type="button" class="label">output ${m}</button>`;
+      out += `<div class="output" data-output="${m}">${label}${shown.html}</div>`;
     });
     out += '</section>\n';
   });
   return out;
 }
 
-export async function page({ text, resolve }) {
-  return renderNotebook(readNotebook(await text()), resolve);
-}
-
-function cellAnchor(section) {
-  const anchor = { cell: Number(section.dataset.cell) };
-  if (section.dataset.cellId) anchor.cell_id = section.dataset.cellId;
-  return anchor;
+export async function page({ text, links }) {
+  return renderNotebook(readNotebook(await text()), links);
 }
 
 export function start(view) {
   const { content } = view;
-  const cellOf = (anchor) => content.querySelector(`section.cell[data-cell="${anchor.cell}"]`);
-  const text = lines(view, { scopeAt: (el) => el.closest('section.cell'), within: cellAnchor });
+  const cellOf = (el) => Number(el.closest('section.cell').dataset.cell);
+  // What holds lines: the source of a cell, or one of its outputs.
+  const anchored = (scope, lines) => (scope.matches('.output')
+    ? { cell: cellOf(scope), part: 'output', output: Number(scope.dataset.output), lines }
+    : { cell: cellOf(scope), part: 'source', lines });
+  const text = lines(view, { scopeAt: (el) => el.closest('.output, .source'), anchored });
 
   content.addEventListener('click', (event) => {
-    const label = event.target.closest('.label');
+    const label = event.target.closest('button.label');
     if (!label) return;
     const output = label.closest('.output');
-    const anchor = cellAnchor(label.closest('section.cell'));
-    if (output) anchor.output = Number(output.dataset.output);
-    view.point(anchor, () => label.classList.add('sel'));
+    view.point({ cell: cellOf(output), part: 'output', output: Number(output.dataset.output) }, () => label.classList.add('sel'));
   });
 
   // The frame has the page's origin but runs nothing, so the viewer reads
@@ -147,26 +156,24 @@ export function start(view) {
     if (frame.contentDocument && frame.contentDocument.readyState === 'complete') loaded();
   }
 
-  const outputOf = (cell, anchor) => cell.querySelector(`.output[data-output="${anchor.output}"]`);
+  // A notebook the agent has changed may no longer have the cell or the
+  // output a comment was on.
+  const scopeOf = (anchor) => {
+    const cell = content.querySelector(`section.cell[data-cell="${anchor.cell}"]`);
+    if (!cell) return null;
+    return anchor.part === 'source' ? cell.querySelector(':scope > .source') : cell.querySelector(`:scope > .output[data-output="${anchor.output}"]`);
+  };
   return {
     mark(anchor) {
-      const cell = cellOf(anchor);
-      if (!cell) return;
-      if (anchor.output !== undefined) {
-        const output = outputOf(cell, anchor);
-        if (output) output.querySelector(':scope > .label').classList.add('has');
-      } else if (anchor.lines) {
-        text.mark(cell, anchor.lines);
-      } else {
-        cell.querySelector(':scope > .label').classList.add('has');
-      }
+      const scope = scopeOf(anchor);
+      if (!scope) return;
+      if (anchor.lines === undefined) scope.querySelector(':scope > .label').classList.add('has');
+      else text.mark(scope, anchor.lines);
     },
     reveal(anchor) {
-      const cell = cellOf(anchor);
-      if (!cell) return null;
-      if (anchor.output !== undefined) return outputOf(cell, anchor);
-      if (anchor.lines) return text.reveal(cell, anchor.lines);
-      return cell;
+      const scope = scopeOf(anchor);
+      if (!scope) return null;
+      return anchor.lines === undefined ? scope : text.reveal(scope, anchor.lines);
     },
   };
 }

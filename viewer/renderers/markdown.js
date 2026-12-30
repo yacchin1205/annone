@@ -1,10 +1,23 @@
 import markdownit from 'markdown-it';
-import { blocksOver, oneText, renderLines, row } from './text.js';
+import { extension } from '../extension.js';
+import { blocksOver, renderLines, row, start as startText, where } from './text.js';
 
-export const commentOn = 'a block of a Markdown page or lines of its source';
-export const hint = 'Click a paragraph, heading or list item to comment on it, or a line number in the source.';
+export { where };
 
-function converter(resolve, attachments) {
+export const shows = (name) => ['.md', '.markdown'].includes(extension(name));
+export const hint = () => 'Click a paragraph, heading or list item to comment on it, or a line number in the source.';
+
+// An address on the web and a place in the page itself are followed as
+// they are. A path is the name of another file, which only the application
+// knows where to read. An address of any other scheme is one for a program
+// of the human's machine to open, and is not followed.
+function resolved(links, destination, type) {
+  if (/^(https?:|mailto:|data:|\/\/|#)/i.test(destination)) return destination;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(destination)) return undefined;
+  return links.resolveLink(destination, type);
+}
+
+function converter(links, attachments) {
   // Raw HTML is parsed, so that a block of it is one block as in any
   // Markdown, and then left out: the two rules below are the only ones
   // that would write it.
@@ -47,15 +60,15 @@ function converter(resolve, attachments) {
     const token = tokens[idx];
     const src = token.attrGet('src') || '';
     const name = attachmentName(src);
-    const to = name && attachments ? attachments(name) : resolve(src, 'image');
-    token.attrSet('src', to === undefined || to === null ? '' : to);
+    const to = name && attachments ? attachments(name) : resolved(links, src, 'image');
+    token.attrSet('src', to === undefined ? '' : to);
     return image(tokens, idx, options, env, self);
   };
   md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
     const token = tokens[idx];
     const href = token.attrGet('href') || '';
-    const to = resolve(href, 'link');
-    if (to === undefined || to === null) token.attrs = token.attrs.filter(([name]) => name !== 'href');
+    const to = resolved(links, href, 'link');
+    if (to === undefined) token.attrs = token.attrs.filter(([name]) => name !== 'href');
     else token.attrSet('href', to);
     // A link opens beside the page, which keeps the place read and a
     // comment being written.
@@ -79,8 +92,8 @@ function attachmentName(destination) {
   return destination.startsWith('attachment:') ? destination.slice('attachment:'.length) : '';
 }
 
-export function renderMarkdown(source, resolve, attachments) {
-  const { md, lines } = converter(resolve, attachments);
+export function renderMarkdown(source, links, attachments) {
+  const { md, lines } = converter(links, attachments);
   const env = {};
   const tokens = md.parse(source, env);
   let out = '';
@@ -96,17 +109,18 @@ export function renderMarkdown(source, resolve, attachments) {
   return out;
 }
 
-export async function page({ text, resolve }) {
+export async function page({ text, links }) {
   const source = await text();
-  return `<div id="page">${renderMarkdown(source, resolve)}</div><div id="source" hidden>${renderLines(source, '')}</div>`;
+  return `<div class="page md">${renderMarkdown(source, links)}</div><div class="source" hidden>${renderLines(source)}</div>`;
 }
 
 export function start(view) {
   const { content } = view;
-  const page = document.getElementById('page');
-  const source = document.getElementById('source');
+  const page = content.querySelector('.page');
+  const source = content.querySelector('.source');
   const button = document.createElement('button');
-  button.id = 'as-source';
+  button.type = 'button';
+  button.className = 'as-source';
   const name = () => {
     button.textContent = source.hidden ? 'Source' : 'Page';
     button.title = source.hidden ? 'Show the Markdown source' : 'Show the file as a page';
@@ -131,6 +145,6 @@ export function start(view) {
     else content.scrollTo(0, 0);
   });
   name();
-  document.querySelector('header').appendChild(button);
-  return oneText(view);
+  view.tools.append(button);
+  return startText(view);
 }

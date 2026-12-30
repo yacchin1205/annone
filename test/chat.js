@@ -1,9 +1,10 @@
 // The chat's part, for the tests: a frame of the width a conversation
-// gives a view, which takes the height the view asks for, hands it a
-// file as a tool's result would, and keeps what the view sends.
+// gives a view, which takes the height the view asks for, loads the view's
+// page from where the test says, hands it the result of the tool, and keeps
+// what the view sends.
 import { AppBridge, PostMessageTransport } from '@modelcontextprotocol/ext-apps/app-bridge';
 
-window.chat = async ({ width, file, viewState }) => {
+window.chat = async ({ width, page, result, viewState }) => {
   const frame = document.createElement('iframe');
   frame.style.cssText = `display:block;border:0;width:${width}px;height:0`;
   document.body.append(frame);
@@ -25,9 +26,9 @@ window.chat = async ({ width, file, viewState }) => {
     return { mode };
   };
   bridge.onsetviewstate = async ({ state }) => { said.states.push(state); return {}; };
-  bridge.oninitialized = () => bridge.sendToolResult({ content: [{ type: 'text', text: 'shown' }], _meta: { annone: file } });
+  bridge.oninitialized = () => bridge.sendToolResult(result);
   // The chat listens before the view is loaded: the view speaks first.
   await bridge.connect(new PostMessageTransport(frame.contentWindow, frame.contentWindow));
-  frame.src = '/app.html';
+  frame.src = page;
   window.said = said;
 };

@@ -1,21 +1,25 @@
-import { mark, pointable, scalable } from './image.js';
+import { extension } from '../extension.js';
+import { mark, pointable, scalable, where as whereOn } from './image.js';
 
-export const commentOn = 'a spot or an area of a page of a PDF';
-export const hint = 'Click a spot of a page, or drag over an area, to comment on it.';
+export const shows = (name) => extension(name) === '.pdf';
+
+export const hint = () => 'Click a spot of a page, or drag over an area, to comment on it.';
+
+export const where = (anchor) => `page ${anchor.page}, ${whereOn(anchor)}` + (anchor.quote === undefined ? '' : `: “${anchor.quote}”`);
 
 export function page() {
-  return '<div id="pdf"><p class="other">Drawing the PDF…</p></div>';
+  return '<div class="pdf"><p class="other">Drawing the PDF…</p></div>';
 }
 
 export function start(view) {
-  const { content, host, say } = view;
-  const holder = document.getElementById('pdf');
-  const base = host.pdfjs;
+  const { content, say } = view;
+  const holder = content.querySelector('.pdf');
+  const base = view.pdfjs;
   (async () => {
     const pdfjs = await import(base + 'build/pdf.min.mjs');
     pdfjs.GlobalWorkerOptions.workerSrc = base + 'build/pdf.worker.min.mjs';
     const doc = await pdfjs.getDocument({
-      ...host.pdf(),
+      url: view.file.url,
       cMapUrl: base + 'cmaps/',
       standardFontDataUrl: base + 'standard_fonts/',
       wasmUrl: base + 'wasm/',
@@ -116,13 +120,10 @@ export function start(view) {
       canvas.append(drawing);
       holder.append(canvas);
       pages.push(canvas);
-      pointable(view, canvas, drawing, async (anchor) => {
-        anchor = Object.assign({ page: n }, anchor);
-        if (anchor.rect) {
-          const quote = quoteOf(await textOf(n), anchor.rect);
-          if (quote) anchor.quote = quote;
-        }
-        return anchor;
+      pointable(view, canvas, drawing, async (pointed) => {
+        if ('point' in pointed) return { page: n, ...pointed };
+        const quote = quoteOf(await textOf(n), pointed.rect);
+        return quote ? { page: n, ...pointed, quote } : { page: n, ...pointed };
       });
     }
     size(null);
@@ -142,13 +143,12 @@ export function start(view) {
   // The pages are there once the PDF is read; a comment on one not there
   // has nothing to be marked on.
   const pageOf = (anchor) => content.querySelector(`.canvas[data-page="${anchor.page}"]`);
-  const pictured = (anchor) => anchor.point !== undefined || anchor.rect !== undefined;
   return {
     mark(anchor, resolved) {
       const canvas = pageOf(anchor);
-      if (canvas && pictured(anchor)) mark(canvas, anchor, resolved);
+      if (canvas) mark(canvas, anchor, resolved);
     },
-    reveal: (anchor) => (pictured(anchor) ? pageOf(anchor) : null),
+    reveal: pageOf,
   };
 }
 
@@ -166,16 +166,16 @@ function quoteOf(text, [x, y, w, h]) {
 function toolbar(view, count, pages, textOf) {
   const { content } = view;
   const bar = document.createElement('span');
-  bar.id = 'pdf-bar';
-  bar.innerHTML = '<button data-go="first" title="First page">«</button><button data-go="prev" title="Previous page">‹</button>' +
-    '<input id="page-no" type="number" min="1" title="Page"> / <span id="page-count"></span>' +
-    '<button data-go="next" title="Next page">›</button><button data-go="last" title="Last page">»</button>' +
-    '<input id="find" type="search" placeholder="Find in the PDF" title="Enter for the next match, Shift+Enter for the previous">' +
-    '<button id="find-prev" title="Previous match">↑</button><button id="find-next" title="Next match">↓</button><span id="find-count"></span>';
-  document.querySelector('header .path').after(bar);
-  const pageNo = bar.querySelector('#page-no');
+  bar.className = 'pdf-bar';
+  bar.innerHTML = '<button type="button" data-go="first" title="First page">«</button><button type="button" data-go="prev" title="Previous page">‹</button>' +
+    '<input class="page-no" type="number" min="1" aria-label="Page" title="Page"> / <span class="page-count"></span>' +
+    '<button type="button" data-go="next" title="Next page">›</button><button type="button" data-go="last" title="Last page">»</button>' +
+    '<input class="find" type="search" placeholder="Find in the PDF" aria-label="Find in the PDF" title="Enter for the next match, Shift+Enter for the previous">' +
+    '<button type="button" class="find-prev" title="Previous match">↑</button><button type="button" class="find-next" title="Next match">↓</button><span class="find-count"></span>';
+  view.tools.prepend(bar);
+  const pageNo = bar.querySelector('.page-no');
   pageNo.max = count;
-  bar.querySelector('#page-count').textContent = count;
+  bar.querySelector('.page-count').textContent = count;
 
   let current = 1;
   const showing = () => {
@@ -224,15 +224,15 @@ function toolbar(view, count, pages, textOf) {
   });
   pageNo.addEventListener('blur', () => { pageNo.value = current; });
 
-  const find = bar.querySelector('#find');
-  const found = bar.querySelector('#find-count');
+  const find = bar.querySelector('.find');
+  const found = bar.querySelector('.find-count');
   let query = '';
   let hits = [];
   let at = -1;
   const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const search = async () => {
     query = find.value.trim();
-    for (const hit of document.querySelectorAll('.canvas .hit')) hit.remove();
+    for (const hit of content.querySelectorAll('.canvas .hit')) hit.remove();
     hits = [];
     at = -1;
     if (!query) {
@@ -290,9 +290,9 @@ function toolbar(view, count, pages, textOf) {
     event.preventDefault();
     step(event.shiftKey ? -1 : 1);
   });
-  bar.querySelector('#find-next').addEventListener('click', () => step(1));
-  bar.querySelector('#find-prev').addEventListener('click', () => step(-1));
-  document.addEventListener('keydown', (event) => {
+  bar.querySelector('.find-next').addEventListener('click', () => step(1));
+  bar.querySelector('.find-prev').addEventListener('click', () => step(-1));
+  view.root.addEventListener('keydown', (event) => {
     if ((event.metaKey || event.ctrlKey) && event.key === 'f') {
       event.preventDefault();
       find.focus();

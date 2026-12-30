@@ -1,33 +1,69 @@
-import { start } from './comments.js';
+import { comments } from './comments.js';
 import { escapeHTML } from './html.js';
 import { renderers } from './renderers/index.js';
 
-export { classify, HEAD, mediaType } from './classify.js';
-export { held } from './file.js';
-export { memory } from './memory.js';
-export { places } from './renderers/index.js';
-export { said } from './said.js';
+// The Viewer's interface: docs/model/viewer/interface.svg.
+export class Viewer {
+  static kindOf(name) {
+    return Object.keys(renderers).find((kind) => renderers[kind].shows(name)) ?? 'other';
+  }
 
-// A path a Markdown file names has an address only where the host knows
-// the file's neighbours; an address on the web and a place in the page
-// itself need none. An address of another scheme is one for a program of
-// the human's machine to open, and is not passed on.
-function own(destination) {
-  return /^(https?:|mailto:|data:|\/\/|#)/i.test(destination) ? destination : null;
-}
+  static async show(place, file, given, permission, links) {
+    const viewer = new Viewer();
+    const renderer = renderers[file.kind];
+    let read;
+    const text = () => {
+      read ??= fetch(file.url).then((response) => {
+        if (!response.ok) throw new Error(`the file could not be read: ${response.status}`);
+        return response.text();
+      });
+      return read;
+    };
+    const root = document.createElement('div');
+    root.className = 'annone';
+    root.innerHTML = `<header><span class="path">${escapeHTML(file.name)}</span><span class="tools"></span><span class="status" role="status"></span></header>
+<div class="panes"><article class="content ${file.kind}" aria-label="${escapeHTML(file.name)}">
+${await renderer.page({ file, text, links })}</article><aside class="comments" aria-label="Comments"><h2>Comments</h2><ol class="list"></ol></aside></div>`;
+    place.append(root);
+    viewer.#root = root;
+    viewer.#comments = comments({
+      root,
+      file,
+      renderer,
+      links,
+      text,
+      pdfjs: Viewer.pdfjs,
+      tell: (signal, data) => {
+        for (const listener of viewer.#listeners) listener[signal](data);
+      },
+      cleanup: (undo) => viewer.#cleanups.push(undo),
+    }, given, permission);
+    return viewer;
+  }
 
-export async function mount({ file, host, resolve = own }) {
-  const { kind } = file;
-  const renderer = renderers[kind];
-  const content = await renderer.page({ name: file.name, text: file.text, url: file.url, crossOrigin: file.crossOrigin, resolve });
-  document.title = file.name.slice(file.name.lastIndexOf('/') + 1);
-  document.body.dataset.kind = kind;
-  document.body.innerHTML = `<header><span class="path">${escapeHTML(file.name)}</span><span id="status"></span></header>
-<main><article id="content" class="${kind}">
-${content}</article><aside id="comments"><h2>Comments</h2><ol id="list"></ol></aside></main>`;
-  const comments = await start({
-    renderer,
-    host: { reviews: host.reviews, resolve: host.resolve, copy: host.copy, text: file.text, pdf: file.pdf, pdfjs: host.pdfjs },
-  });
-  return { kind, ...comments };
+  #root;
+  #comments;
+  #listeners = [];
+  #cleanups = [];
+
+  setComments(given) {
+    this.#comments.setComments(given);
+  }
+
+  setPermission(permission) {
+    this.#comments.setPermission(permission);
+  }
+
+  addTool(tool) {
+    this.#root.querySelector('header .tools').append(tool);
+  }
+
+  on(listener) {
+    this.#listeners.push(listener);
+  }
+
+  destroy() {
+    for (const undo of this.#cleanups) undo();
+    this.#root.remove();
+  }
 }

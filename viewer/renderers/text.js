@@ -1,21 +1,34 @@
+import { extension } from '../extension.js';
 import { escapeHTML } from '../html.js';
 
-export const commentOn = 'lines of a text';
-export const hint = 'Click a line number to comment on it; shift-click to extend the range.';
+export const hint = () => 'Click a line number to comment on it; shift-click to extend the range.';
 
-// Rows have no id where idPrefix is empty: a page that holds several texts
-// would repeat them.
-export function renderLines(source, idPrefix) {
+// A text is told by its name alone, as every kind is: what a file holds is
+// not looked into. A text under another name is shown as one where the
+// application says that it is.
+const EXTENSIONS = new Set([
+  '.txt', '.text', '.log', '.rst', '.adoc', '.org', '.tex', '.bib',
+  '.csv', '.tsv', '.json', '.jsonl', '.ndjson', '.yaml', '.yml', '.toml', '.ini', '.cfg', '.conf', '.xml', '.proto', '.graphql', '.tf',
+  '.html', '.htm', '.css', '.js', '.mjs', '.cjs', '.jsx', '.ts', '.mts', '.cts', '.tsx', '.vue', '.svelte',
+  '.py', '.rb', '.go', '.rs', '.java', '.kt', '.kts', '.swift', '.c', '.h', '.cc', '.cpp', '.cxx', '.hpp', '.cs', '.php', '.scala', '.dart',
+  '.lua', '.pl', '.r', '.jl', '.ex', '.exs', '.erl', '.hs', '.clj', '.groovy', '.gradle', '.m', '.mm', '.sql',
+  '.sh', '.bash', '.zsh', '.fish', '.ps1', '.bat', '.mk', '.cmake', '.nix',
+  '.diff', '.patch',
+]);
+
+export const shows = (name) => EXTENSIONS.has(extension(name));
+
+export const where = ({ lines: [first, last] }) => (first === last ? `line ${first}` : `lines ${first}–${last}`);
+
+export function renderLines(source) {
   const lines = (source.endsWith('\n') ? source.slice(0, -1) : source).split('\n');
-  const rows = lines.map((line, i) => {
-    const id = idPrefix ? ` id="${idPrefix}${i + 1}"` : '';
-    return `<tr${id}><td class="n" data-line="${i + 1}">${i + 1}</td><td class="c">${escapeHTML(line)}</td></tr>\n`;
-  });
+  const rows = lines.map((line, i) =>
+    `<tr><td class="n" data-line="${i + 1}"><button type="button" aria-label="Line ${i + 1}">${i + 1}</button></td><td class="c">${escapeHTML(line)}</td></tr>\n`);
   return `<table class="text">${rows.join('')}</table>`;
 }
 
 export async function page({ text }) {
-  return renderLines(await text(), 'L');
+  return renderLines(await text());
 }
 
 export function row(scope, n) {
@@ -28,14 +41,18 @@ export function row(scope, n) {
 export function blocksOver(scope, lines) {
   const over = (block) => {
     const [from, to] = block.dataset.lines.split('-').map(Number);
-    return from <= lines[1] && to >= lines[0] && !block.closest('.output');
+    return from <= lines[1] && to >= lines[0];
   };
   return Array.from(scope.querySelectorAll('[data-lines]')).filter((block) =>
     over(block) && !Array.from(block.querySelectorAll('[data-lines]')).some(over));
 }
 
-export function lines(view, { scopeAt, within }) {
-  const { content, host, say } = view;
+// lines makes the texts on a page take comments on their lines. A page may
+// hold several texts, a notebook's cells and what they printed: scopeAt
+// says which one an element is in, and anchored makes the anchor of lines
+// in it.
+export function lines(view, { scopeAt, anchored }) {
+  const { content, say } = view;
 
   // A drag that selects text ends in a click; it is a selection to copy,
   // not a block to comment on, and opening the composer would drop it.
@@ -47,7 +64,7 @@ export function lines(view, { scopeAt, within }) {
   // A text on the page is a table, a row per line, and the browser's own
   // copy of one leaves the empty lines out: so what is selected is copied
   // as its lines, cut where the selection is.
-  document.addEventListener('copy', (event) => {
+  content.addEventListener('copy', (event) => {
     const s = window.getSelection();
     if (!s.rangeCount) return;
     const range = s.getRangeAt(0);
@@ -68,41 +85,36 @@ export function lines(view, { scopeAt, within }) {
     event.preventDefault();
   });
 
-  // A button that copies writes to the clipboard, which a frame may do
-  // only where its host lets it: so the buttons are there where the host
-  // says it does.
-  if (host.copy === true) {
-    const copy = (text, button) => {
-      navigator.clipboard.writeText(text).then(() => {
-        const label = button.textContent;
-        button.textContent = 'Copied';
-        setTimeout(() => { button.textContent = label; }, 1200);
-      }, (err) => say('Copying failed: ' + err.message));
-    };
-    const whole = document.createElement('button');
-    whole.id = 'copy';
-    whole.textContent = 'Copy file';
-    whole.title = 'Copy the whole file as it is';
-    whole.addEventListener('click', () => {
-      host.text().then((text) => copy(text, whole), (err) => say('Copying failed: ' + err.message));
+  const copy = (text, button) => {
+    navigator.clipboard.writeText(text).then(() => {
+      const label = button.textContent;
+      button.textContent = 'Copied';
+      setTimeout(() => { button.textContent = label; }, 1200);
+    }, (err) => say('Copying failed: ' + err.message));
+  };
+  const whole = document.createElement('button');
+  whole.type = 'button';
+  whole.className = 'copy';
+  whole.textContent = 'Copy file';
+  whole.title = 'Copy the whole file as it is';
+  whole.addEventListener('click', () => {
+    view.text().then((text) => copy(text, whole), (err) => say('Copying failed: ' + err.message));
+  });
+  view.tools.append(whole);
+  for (const pre of content.querySelectorAll('.md pre')) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'copy copy-block';
+    button.textContent = 'Copy';
+    button.addEventListener('click', (event) => {
+      event.stopPropagation();
+      copy(pre.querySelector('code') ? pre.querySelector('code').textContent : pre.textContent, button);
     });
-    document.querySelector('header').appendChild(whole);
-    for (const pre of content.querySelectorAll(':is(.markdown, .md) pre')) {
-      const button = document.createElement('button');
-      button.className = 'copy-block';
-      button.textContent = 'Copy';
-      button.addEventListener('click', (event) => {
-        event.stopPropagation();
-        copy(pre.querySelector('code') ? pre.querySelector('code').textContent : pre.textContent, button);
-      });
-      pre.appendChild(button);
-    }
+    pre.append(button);
   }
 
   const select = (scope, from, to) => {
-    const first = row(scope, from);
-    const anchor = { ...within(scope), lines: [from, to], quote: first.querySelector('.c').textContent.trim().slice(0, 200) };
-    view.point(anchor, () => {
+    view.point(anchored(scope, [from, to]), () => {
       for (let n = from; n <= to; n++) row(scope, n).classList.add('sel');
     });
   };
@@ -123,12 +135,11 @@ export function lines(view, { scopeAt, within }) {
   });
 
   content.addEventListener('click', (event) => {
-    if (event.target.closest('a') || event.target.closest('.output') || event.target.closest('button') || selecting()) return;
+    if (event.target.closest('a') || event.target.closest('button') || selecting()) return;
     const block = event.target.closest('[data-lines]');
     if (!block) return;
     const [from, to] = block.dataset.lines.split('-').map(Number);
-    const anchor = { ...within(scopeAt(block)), lines: [from, to], quote: block.textContent.trim().replace(/\s+/g, ' ').slice(0, 200) };
-    view.point(anchor, () => block.classList.add('sel'));
+    view.point(anchored(scopeAt(block), [from, to]), () => block.classList.add('sel'));
   });
 
   return {
@@ -147,14 +158,10 @@ export function lines(view, { scopeAt, within }) {
   };
 }
 
-export function oneText(view) {
-  const text = lines(view, { scopeAt: () => view.content, within: () => ({}) });
+export function start(view) {
+  const text = lines(view, { scopeAt: () => view.content, anchored: (scope, range) => ({ lines: range }) });
   return {
-    mark(anchor) {
-      if (anchor.lines) text.mark(view.content, anchor.lines);
-    },
-    reveal: (anchor) => (anchor.lines ? text.reveal(view.content, anchor.lines) : null),
+    mark: (anchor) => text.mark(view.content, anchor.lines),
+    reveal: (anchor) => text.reveal(view.content, anchor.lines),
   };
 }
-
-export const start = oneText;

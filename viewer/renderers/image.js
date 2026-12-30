@@ -1,20 +1,34 @@
+import { extension } from '../extension.js';
 import { escapeHTML } from '../html.js';
 
-export const commentOn = 'a spot or an area of an image';
-export const hint = 'Click a spot, or drag over an area, to comment on it.';
+const TYPES = new Map([['.png', 'image/png'], ['.jpg', 'image/jpeg'], ['.jpeg', 'image/jpeg'], ['.gif', 'image/gif'], ['.webp', 'image/webp'], ['.svg', 'image/svg+xml'], ['.bmp', 'image/bmp'], ['.avif', 'image/avif']]);
 
-export function page({ url, crossOrigin }) {
-  const asked = crossOrigin === undefined ? '' : ` crossorigin="${escapeHTML(crossOrigin)}"`;
-  return `<div class="canvas"><img id="image"${asked} src="${escapeHTML(url)}" alt=""></div>`;
+export const shows = (name) => TYPES.has(extension(name));
+
+export const hint = () => 'Click a spot, or drag over an area, to comment on it.';
+
+const percent = (v) => Math.round(v * 100) + '%';
+
+// A spot or an area in words, for an image and for a page of a PDF.
+export function where(shape) {
+  if ('point' in shape) return `at (${percent(shape.point[0])}, ${percent(shape.point[1])})`;
+  const [x, y, w, h] = shape.rect.map(percent);
+  return `area at (${x}, ${y}) ${w} × ${h}`;
+}
+
+// The file may be served from another origin, to this page alone: so it is
+// asked for as such a file is.
+export function page({ file }) {
+  return `<div class="canvas"><img class="image" crossorigin="anonymous" src="${escapeHTML(file.url)}" alt="${escapeHTML(file.name)}"></div>`;
 }
 
 const clamp = (v) => Math.min(1, Math.max(0, v));
 const round = (values) => values.map((v) => Math.round(v * 1000) / 1000);
 
-export function place(canvas, anchor, className) {
+function place(canvas, anchor, className) {
   const el = document.createElement('div');
   el.className = className;
-  if (anchor.point) {
+  if ('point' in anchor) {
     el.classList.add('point');
     el.style.left = anchor.point[0] * 100 + '%';
     el.style.top = anchor.point[1] * 100 + '%';
@@ -31,6 +45,8 @@ export function mark(canvas, anchor, resolved) {
   place(canvas, anchor, 'mark' + (resolved ? ' resolved' : ''));
 }
 
+// pointable makes a picture take a spot or an area, and anchored makes the
+// anchor of one.
 export function pointable(view, canvas, picture, anchored) {
   let start = null;
   const fraction = (event) => {
@@ -58,15 +74,14 @@ export function pointable(view, canvas, picture, anchored) {
 
 export function scalable(view, { what, steps, shown, part, size }) {
   const { content, say } = view;
-  const header = document.querySelector('header');
   const bar = document.createElement('span');
-  bar.id = 'zoom-bar';
-  bar.innerHTML = '<button id="zoom-fit"></button><button id="zoom-out" title="Smaller">−</button>' +
-    '<input id="zoom" inputmode="numeric" title="Scale, in percent of the ' + what + '\'s own size"><span>%</span>' +
-    '<button id="zoom-in" title="Larger">+</button>';
-  header.appendChild(bar);
-  const fit = bar.querySelector('#zoom-fit');
-  const field = bar.querySelector('#zoom');
+  bar.className = 'zoom-bar';
+  bar.innerHTML = '<button type="button" class="zoom-fit"></button><button type="button" class="zoom-out" title="Smaller">−</button>' +
+    '<input class="zoom" inputmode="numeric" aria-label="Scale" title="Scale, in percent of the ' + what + '\'s own size"><span>%</span>' +
+    '<button type="button" class="zoom-in" title="Larger">+</button>';
+  view.tools.append(bar);
+  const fit = bar.querySelector('.zoom-fit');
+  const field = bar.querySelector('.zoom');
   let scale = null; // percent of the picture's own size, or null when fitted
   const name = () => {
     fit.textContent = scale === null ? 'Actual size' : 'Fit';
@@ -93,11 +108,11 @@ export function scalable(view, { what, steps, shown, part, size }) {
     content.scrollBy(dx, dy);
   };
   fit.addEventListener('click', () => set(scale === null ? 100 : null));
-  bar.querySelector('#zoom-in').addEventListener('click', () => {
+  bar.querySelector('.zoom-in').addEventListener('click', () => {
     const from = scale === null ? Math.round(shown()) : scale;
     set(steps.find((s) => s > from) || steps[steps.length - 1]);
   });
-  bar.querySelector('#zoom-out').addEventListener('click', () => {
+  bar.querySelector('.zoom-out').addEventListener('click', () => {
     const from = scale === null ? Math.round(shown()) : scale;
     set(steps.slice().reverse().find((s) => s < from) || steps[0]);
   });
@@ -112,11 +127,12 @@ export function scalable(view, { what, steps, shown, part, size }) {
     name();
   });
   window.addEventListener('resize', name);
+  view.cleanup(() => window.removeEventListener('resize', name));
   name();
 }
 
 export function start(view) {
-  const image = document.getElementById('image');
+  const image = view.content.querySelector('.image');
   const canvas = view.content.querySelector('.canvas');
   pointable(view, canvas, image, (anchor) => anchor);
   const scaled = () => scalable(view, {
@@ -128,11 +144,8 @@ export function start(view) {
   });
   if (image.complete) scaled();
   else image.addEventListener('load', scaled, { once: true });
-  const pictured = (anchor) => anchor.point !== undefined || anchor.rect !== undefined;
   return {
-    mark(anchor, resolved) {
-      if (pictured(anchor)) mark(canvas, anchor, resolved);
-    },
-    reveal: (anchor) => (pictured(anchor) ? canvas : null),
+    mark: (anchor, resolved) => mark(canvas, anchor, resolved),
+    reveal: () => canvas,
   };
 }

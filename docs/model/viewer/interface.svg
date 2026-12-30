@@ -1,0 +1,277 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 980" width="1280" height="980" role="img" aria-labelledby="title">
+  <title id="title">The interface of annone Viewer</title>
+  <!--
+    The interface of annone Viewer, as the human and the agents agreed it: see AGENTS.md.
+    A UML class diagram. This file is the diagram itself and is edited here; nothing generates it.
+  -->
+  <style>
+    text { font: 13px "Helvetica Neue", Arial, sans-serif; fill: #111; }
+    .key { text-anchor: middle; }
+    .name { font-weight: bold; text-anchor: middle; }
+    .abstract { font-weight: bold; font-style: italic; text-anchor: middle; }
+    .static { text-decoration: underline; }
+    .on { font-size: 12px; fill: #333; }
+    .note text { font-size: 12px; }
+    .box { fill: #fff; stroke: #111; }
+    .rule { stroke: #111; }
+    .dep { stroke: #111; stroke-dasharray: 6 4; fill: none; marker-end: url(#open); }
+    .depline { stroke: #111; stroke-dasharray: 6 4; fill: none; }
+    .assoc { stroke: #111; fill: none; marker-end: url(#open); }
+    .comp { stroke: #111; fill: none; marker-start: url(#diamond); marker-end: url(#open); }
+    .gen { stroke: #111; fill: none; }
+    .paper { fill: #fffbe6; stroke: #111; }
+    .tie { stroke: #111; stroke-dasharray: 2 3; fill: none; }
+  </style>
+  <defs>
+    <marker id="open" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="12" markerHeight="12" orient="auto">
+      <path d="M1,1 L11,6 L1,11" fill="none" stroke="#111" stroke-width="1.2"/>
+    </marker>
+    <marker id="diamond" viewBox="0 0 18 10" refX="1" refY="5" markerWidth="18" markerHeight="10" orient="auto">
+      <path d="M1,5 L9,1 L17,5 L9,9 Z" fill="#111" stroke="#111"/>
+    </marker>
+  </defs>
+  <rect width="1280" height="980" fill="#fff"/>
+
+  <!-- Viewer -->
+  <rect class="box" x="30" y="40" width="390" height="210"/>
+  <text class="name" x="225" y="62">Viewer</text>
+  <line class="rule" x1="30" y1="72" x2="420" y2="72"/>
+  <text class="static" x="42" y="94">show(place: Element, file: File, comments: Comment [*],</text>
+  <text class="static" x="58" y="112">permission: Permission, links: LinkResolver): Viewer</text>
+  <text class="static" x="42" y="134">kindOf(name: String): Kind</text>
+  <text x="42" y="158">setComments(comments: Comment [*])</text>
+  <text x="42" y="178">setPermission(permission: Permission)</text>
+  <text x="42" y="198">addTool(tool: Element)</text>
+  <text x="42" y="218">on(listener: Listener)</text>
+  <text x="42" y="238">destroy()</text>
+
+  <!-- Listener -->
+  <rect class="box" x="30" y="280" width="390" height="160"/>
+  <text class="key" x="225" y="298">«interface»</text>
+  <text class="name" x="225" y="316">Listener</text>
+  <line class="rule" x1="30" y1="324" x2="420" y2="324"/>
+  <text x="42" y="346">«signal» Addition()</text>
+  <text x="42" y="366">«signal» Revision()</text>
+  <text x="42" y="386">«signal» Removal()</text>
+  <text x="42" y="406">«signal» Resolution()</text>
+  <text x="42" y="426">«signal» Draft()</text>
+
+  <!-- LinkResolver -->
+  <rect class="box" x="30" y="480" width="390" height="76"/>
+  <text class="key" x="225" y="498">«interface»</text>
+  <text class="name" x="225" y="516">LinkResolver</text>
+  <line class="rule" x1="30" y1="524" x2="420" y2="524"/>
+  <text x="42" y="546">resolveLink(path: String, type: LinkType): String [0..1]</text>
+
+  <!-- LinkType -->
+  <rect class="box" x="30" y="596" width="150" height="84"/>
+  <text class="key" x="105" y="614">«enumeration»</text>
+  <text class="name" x="105" y="632">LinkType</text>
+  <line class="rule" x1="30" y1="640" x2="180" y2="640"/>
+  <text x="42" y="658">image</text>
+  <text x="42" y="674">link</text>
+
+  <!-- File -->
+  <rect class="box" x="470" y="40" width="290" height="110"/>
+  <text class="key" x="615" y="58">«dataType»</text>
+  <text class="name" x="615" y="76">File</text>
+  <line class="rule" x1="470" y1="84" x2="760" y2="84"/>
+  <text x="482" y="106">name: String</text>
+  <text x="482" y="124">hash: String</text>
+  <text x="482" y="142">url: String</text>
+
+  <!-- Permission -->
+  <rect class="box" x="470" y="170" width="290" height="110"/>
+  <text class="key" x="615" y="188">«dataType»</text>
+  <text class="name" x="615" y="206">Permission</text>
+  <line class="rule" x1="470" y1="214" x2="760" y2="214"/>
+  <text x="482" y="236">commenting: Boolean</text>
+  <text x="482" y="254">resolving: Boolean</text>
+  <text x="482" y="272">copying: Boolean</text>
+
+  <!-- Comment -->
+  <rect class="box" x="470" y="300" width="290" height="146"/>
+  <text class="key" x="615" y="318">«dataType»</text>
+  <text class="name" x="615" y="336">Comment</text>
+  <line class="rule" x1="470" y1="344" x2="760" y2="344"/>
+  <text x="482" y="366">body: String</text>
+  <text x="482" y="384">resolved: Boolean</text>
+  <text x="482" y="402">fileHash: String</text>
+  <text x="482" y="420">id: String</text>
+  <text x="482" y="438">time: Time</text>
+
+  <!-- Kind -->
+  <rect class="box" x="800" y="40" width="190" height="182"/>
+  <text class="key" x="895" y="58">«enumeration»</text>
+  <text class="name" x="895" y="76">Kind</text>
+  <line class="rule" x1="800" y1="84" x2="990" y2="84"/>
+  <text x="812" y="104">text</text>
+  <text x="812" y="122">markdown</text>
+  <text x="812" y="140">image</text>
+  <text x="812" y="158">pdf</text>
+  <text x="812" y="176">media</text>
+  <text x="812" y="194">notebook</text>
+  <text x="812" y="212">other</text>
+
+  <!-- Anchor -->
+  <rect class="box" x="800" y="310" width="190" height="56"/>
+  <text class="key" x="895" y="328">«dataType»</text>
+  <text class="abstract" x="895" y="346">Anchor</text>
+  <text class="key" x="895" y="361">{abstract}</text>
+
+  <!-- The anchors -->
+  <rect class="box" x="460" y="480" width="150" height="100"/>
+  <text class="key" x="535" y="498">«dataType»</text>
+  <text class="name" x="535" y="516">Lines</text>
+  <line class="rule" x1="460" y1="524" x2="610" y2="524"/>
+  <text x="470" y="546">lines: Integer [2]</text>
+  <text x="470" y="566">{first, last; from 1}</text>
+
+  <rect class="box" x="620" y="480" width="150" height="100"/>
+  <text class="key" x="695" y="498">«dataType»</text>
+  <text class="name" x="695" y="516">Spot</text>
+  <line class="rule" x1="620" y1="524" x2="770" y2="524"/>
+  <text x="630" y="546">point: Real [2]</text>
+  <text x="630" y="566">{x, y; as fractions}</text>
+
+  <rect class="box" x="780" y="480" width="150" height="100"/>
+  <text class="key" x="855" y="498">«dataType»</text>
+  <text class="name" x="855" y="516">Area</text>
+  <line class="rule" x1="780" y1="524" x2="930" y2="524"/>
+  <text x="790" y="546">rect: Real [4]</text>
+  <text x="790" y="566">{x, y, width, height}</text>
+
+  <rect class="box" x="940" y="480" width="150" height="100"/>
+  <text class="key" x="1015" y="498">«dataType»</text>
+  <text class="name" x="1015" y="516">Moment</text>
+  <line class="rule" x1="940" y1="524" x2="1090" y2="524"/>
+  <text x="950" y="546">time: Real</text>
+  <text x="950" y="566">{in seconds}</text>
+
+  <rect class="box" x="1100" y="480" width="150" height="100"/>
+  <text class="key" x="1175" y="498">«dataType»</text>
+  <text class="name" x="1175" y="516">WholeFile</text>
+  <line class="rule" x1="1100" y1="524" x2="1250" y2="524"/>
+
+  <rect class="box" x="460" y="620" width="250" height="166"/>
+  <text class="key" x="585" y="638">«dataType»</text>
+  <text class="name" x="585" y="656">Page</text>
+  <line class="rule" x1="460" y1="664" x2="710" y2="664"/>
+  <text x="470" y="686">page: Integer</text>
+  <text x="470" y="704">point: Real [2]</text>
+  <text x="470" y="722">rect: Real [4]</text>
+  <text x="470" y="740">quote: String [0..1]</text>
+  <line class="rule" x1="460" y1="748" x2="710" y2="748"/>
+  <text x="470" y="764">{either point or rect, as in an image}</text>
+  <text x="470" y="780">{quote only with rect}</text>
+
+  <rect class="box" x="720" y="620" width="300" height="166"/>
+  <text class="key" x="870" y="638">«dataType»</text>
+  <text class="name" x="870" y="656">Cell</text>
+  <line class="rule" x1="720" y1="664" x2="1020" y2="664"/>
+  <text x="730" y="686">cell: Integer</text>
+  <text x="730" y="704">part: CellPart</text>
+  <text x="730" y="722">output: Integer</text>
+  <text x="730" y="740">lines: Integer [2]</text>
+  <line class="rule" x1="720" y1="748" x2="1020" y2="748"/>
+  <text x="730" y="764">{part = source: lines, no output}</text>
+  <text x="730" y="780">{part = output: output; lines where it is text}</text>
+
+  <rect class="box" x="1040" y="620" width="150" height="84"/>
+  <text class="key" x="1115" y="638">«enumeration»</text>
+  <text class="name" x="1115" y="656">CellPart</text>
+  <line class="rule" x1="1040" y1="664" x2="1190" y2="664"/>
+  <text x="1050" y="682">source</text>
+  <text x="1050" y="698">output</text>
+
+  <!-- The signals -->
+  <rect class="box" x="30" y="862" width="230" height="88"/>
+  <text class="key" x="145" y="880">«signal»</text>
+  <text class="name" x="145" y="898">Addition</text>
+  <line class="rule" x1="30" y1="906" x2="260" y2="906"/>
+  <text x="42" y="926">anchor: Anchor</text>
+  <text x="42" y="942">body: String</text>
+
+  <rect class="box" x="275" y="862" width="180" height="88"/>
+  <text class="key" x="365" y="880">«signal»</text>
+  <text class="name" x="365" y="898">Revision</text>
+  <line class="rule" x1="275" y1="906" x2="455" y2="906"/>
+  <text x="287" y="926">id: String</text>
+  <text x="287" y="942">body: String</text>
+
+  <rect class="box" x="470" y="862" width="130" height="72"/>
+  <text class="key" x="535" y="880">«signal»</text>
+  <text class="name" x="535" y="898">Removal</text>
+  <line class="rule" x1="470" y1="906" x2="600" y2="906"/>
+  <text x="482" y="926">id: String</text>
+
+  <rect class="box" x="615" y="862" width="190" height="88"/>
+  <text class="key" x="710" y="880">«signal»</text>
+  <text class="name" x="710" y="898">Resolution</text>
+  <line class="rule" x1="615" y1="906" x2="805" y2="906"/>
+  <text x="627" y="926">id: String</text>
+  <text x="627" y="942">resolved: Boolean</text>
+
+  <rect class="box" x="820" y="862" width="150" height="72"/>
+  <text class="key" x="895" y="880">«signal»</text>
+  <text class="name" x="895" y="898">Draft</text>
+  <line class="rule" x1="820" y1="906" x2="970" y2="906"/>
+  <text x="832" y="926">present: Boolean</text>
+
+  <!-- Usage: what the Viewer's operations take and answer with -->
+  <path class="dep" d="M420,100 H470"/>
+  <path class="depline" d="M445,100 V372"/>
+  <path class="dep" d="M445,224 H470"/>
+  <path class="dep" d="M445,372 H470"/>
+  <circle cx="445" cy="100" r="2.5" fill="#111"/>
+  <circle cx="445" cy="224" r="2.5" fill="#111"/>
+  <text class="on" x="424" y="92">«use»</text>
+  <path class="dep" d="M300,40 V22 H895 V40"/>
+  <text class="on" x="310" y="18">«use»</text>
+
+  <!-- Usage: the interfaces the Viewer requires -->
+  <path class="dep" d="M120,250 V280"/>
+  <text class="on" x="128" y="270">«use»</text>
+  <path class="dep" d="M30,210 H18 V518 H30"/>
+  <text class="on" x="36" y="470">«use»</text>
+  <path class="dep" d="M100,556 V596"/>
+  <text class="on" x="108" y="582">«use»</text>
+
+  <!-- Send: the signals the Viewer sends -->
+  <path class="depline" d="M30,120 H8 V842 H895"/>
+  <path class="dep" d="M145,842 V862"/>
+  <path class="dep" d="M365,842 V862"/>
+  <path class="dep" d="M535,842 V862"/>
+  <path class="dep" d="M710,842 V862"/>
+  <path class="dep" d="M895,842 V862"/>
+  <circle cx="145" cy="842" r="2.5" fill="#111"/>
+  <circle cx="365" cy="842" r="2.5" fill="#111"/>
+  <circle cx="535" cy="842" r="2.5" fill="#111"/>
+  <circle cx="710" cy="842" r="2.5" fill="#111"/>
+  <text class="on" x="40" y="836">«send»</text>
+
+  <!-- Associations -->
+  <path class="assoc" d="M760,100 H800"/>
+  <text class="on" x="764" y="94">kind</text>
+  <text class="on" x="788" y="116">1</text>
+  <path class="comp" d="M760,338 H800"/>
+  <text class="on" x="762" y="330">anchor</text>
+  <text class="on" x="788" y="354">1</text>
+
+  <!-- Generalization: the kinds of anchor -->
+  <path class="gen" d="M895,366 L887,380 L903,380 Z" fill="#fff"/>
+  <path class="gen" d="M895,380 V450 M535,450 H1175 M535,450 V480 M695,450 V480 M855,450 V480 M1015,450 V480 M1175,450 V480 M615,450 V620 M775,450 V620"/>
+
+  <!-- Notes -->
+  <g class="note">
+    <path class="paper" d="M1020,312 H1236 L1250,326 V440 H1020 Z M1236,312 V326 H1250"/>
+    <text x="1030" y="334">The anchor of a comment, by the</text>
+    <text x="1030" y="350">kind of its file:</text>
+    <text x="1030" y="366">text, markdown: Lines</text>
+    <text x="1030" y="382">image: Spot or Area</text>
+    <text x="1030" y="398">pdf: Page · media: Moment</text>
+    <text x="1030" y="414">notebook: Cell</text>
+    <text x="1030" y="430">other: WholeFile</text>
+    <path class="tie" d="M990,338 H1020"/>
+  </g>
+</svg>

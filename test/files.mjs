@@ -1,4 +1,11 @@
 // Files the tests show.
+import { readFileSync } from 'node:fs';
+
+// A video of two seconds, 160 by 90, made once with
+//   ffmpeg -f lavfi -i testsrc=duration=2:size=160x90:rate=10 -c:v libvpx -b:v 40k -an clip.webm
+export function webm() {
+  return readFileSync(new URL('clip.webm', import.meta.url));
+}
 
 // A sound of silence, a second long.
 export function wav() {

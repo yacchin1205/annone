@@ -1,23 +1,15 @@
-
-/* in a chat's frame */
-#finish { margin: .8em 0 0; font-size: .9em; }
-#finish button { font: inherit; padding: .2em .8em; cursor: pointer; }
-/* The hint says how to begin, and a short window has no room for it
-   beside a comment being written. */
-#composer ~ #list .hint { display: none; }
-#wide { font: inherit; font-size: .85em; padding: .1em .7em; cursor: pointer; }
-/* Out of the conversation's flow the view fills the room the chat gives
-   it, however short the file: the file's pane takes what the rest leaves. */
-:root:not([data-display="inline"]) body { height: 100vh; max-height: none; }
-:root:not([data-display="inline"]) main { flex: 1 1 auto; }
-/* Where the comments have no room beside the file, their pane is under
-   the file's. */
-@media (max-width: 900px) {
-  /* A PDF's header holds more than a narrow window is wide. */
-  header { flex-wrap: wrap; row-gap: .3em; }
-  main { flex-direction: column; }
-  #content { flex: 0 1 auto; }
-  #comments { flex: none; max-height: calc(var(--window) * .45); border-left: 0; border-top: 1px solid #ddd; }
-  :root:not([data-display="inline"]) #content { flex: 1 1 auto; }
-  :root:not([data-display="inline"]) #comments { max-height: 45vh; }
-}
+/* The page a chat is handed: the Viewer in a place, and under it the
+   Server's own bar. */
+html, body { margin: 0; }
+body { display: flex; flex-direction: column; font-family: system-ui, sans-serif; line-height: 1.5; color: #1b1b1b; background: #fff; }
+/* In a conversation the Viewer is as high as the file and the comments
+   need, up to the window less the bar. */
+#place { flex: 0 1 auto; min-height: 0; max-height: calc(var(--window) - 2.75em); }
+#bar { flex: none; box-sizing: border-box; height: 2.75em; display: flex; gap: 1em; align-items: center; padding: 0 1em; border-top: 1px solid #ddd; background: #fafafa; font-size: 1em; }
+#bar button { font: inherit; font-size: .9em; padding: .2em .8em; cursor: pointer; }
+#bar #note { font-size: .9em; color: #555; }
+.notice { margin: 1em; color: #444; }
+/* Out of the conversation's flow the page fills the room the chat gives
+   it, however short the file. */
+:root:not([data-display="inline"]) body { height: 100vh; }
+:root:not([data-display="inline"]) #place { flex: 1 1 0; max-height: none; }

@@ -68,7 +68,8 @@
   <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" style="fill:none;stroke:context-stroke;stroke-width:1.4"/></marker>
   <marker id="diamond" viewBox="0 0 14 10" refX="1" refY="5" markerWidth="13" markerHeight="9" orient="auto-start-reverse"><path d="M1,5 L7,1 L13,5 L7,9 Z" style="fill:context-stroke;stroke:none"/></marker>
 </defs></svg></div>
-<script id="data" type="application/json">{
+<script id="data" type="application/json">
+{
  "where": {
   "chat": {
    "color": "#dbe9f9",
@@ -94,7 +95,7 @@
    "where": "chat",
    "per": "one per file shown for review in a conversation",
    "fields": [
-    "version: 1",
+    "version: 2",
     "comments: Comment [*]",
     "finished: bool"
    ],
@@ -106,78 +107,19 @@
    "where": "part",
    "per": null,
    "fields": [
-    "id: string",
-    "at: time",
-    "anchor: Anchor",
-    "body: string"
-   ],
-   "feature": "A review in a chat"
-  },
-  {
-   "id": "anchor",
-   "path": "Anchor",
-   "where": "part",
-   "per": null,
-   "fields": [
-    "in a text or a Markdown page: Lines",
-    "in an image: Spot | Area",
-    "in a PDF: page: integer from 1, with Spot | Area",
-    "in a video or a sound: Moment",
-    "in a notebook: cell: integer from 1, cell_id: string [0..1], with Lines | output: integer from 1 | neither, for the cell"
-   ],
-   "feature": "A review in a chat"
-  },
-  {
-   "id": "lines",
-   "path": "Lines",
-   "where": "part",
-   "per": null,
-   "fields": [
-    "lines: [first, last], counted from 1",
-    "quote: the text there"
-   ],
-   "feature": "A review in a chat"
-  },
-  {
-   "id": "spot",
-   "path": "Spot",
-   "where": "part",
-   "per": null,
-   "fields": [
-    "point: [x, y], in fractions of the picture from its left and its top"
-   ],
-   "feature": "A review in a chat"
-  },
-  {
-   "id": "area",
-   "path": "Area",
-   "where": "part",
-   "per": null,
-   "fields": [
-    "rect: [x, y, width, height], in fractions of the picture",
-    "quote: the text under it [0..1], of a PDF"
-   ],
-   "feature": "A review in a chat"
-  },
-  {
-   "id": "moment",
-   "path": "Moment",
-   "where": "part",
-   "per": null,
-   "fields": [
-    "time: seconds from the beginning"
+    "as the Viewer defines it, with its anchor: docs/model/viewer/interface.svg"
    ],
    "feature": "A review in a chat"
   },
   {
    "id": "message",
-   "path": "the review, as text",
+   "path": "the review, as YAML",
    "where": "conversation",
    "per": "one per review finished",
    "fields": [
-    "the file's name",
-    "for each comment: its place in words, the text quoted there [0..1], its body",
-    "or that the review ended with no comment"
+    "file: the file's name",
+    "comments: for each comment, its anchor and its body",
+    "or, in words, that the review ended with no comment"
    ],
    "feature": "A review in a chat"
   },
@@ -189,6 +131,7 @@
    "fields": [
     "name: string",
     "kind: text | markdown | notebook | image | pdf | media",
+    "hash: what tells the file kept apart from any other",
     "url: where annone keeps the file",
     "pdfjs: where annone serves PDF.js"
    ],
@@ -209,46 +152,6 @@
   }
  ],
  "relations": [
-  {
-   "from": "comment",
-   "to": "anchor",
-   "kind": "part",
-   "label": "",
-   "tail": "",
-   "head": ""
-  },
-  {
-   "from": "anchor",
-   "to": "lines",
-   "kind": "part",
-   "label": "",
-   "tail": "",
-   "head": ""
-  },
-  {
-   "from": "anchor",
-   "to": "spot",
-   "kind": "part",
-   "label": "",
-   "tail": "",
-   "head": ""
-  },
-  {
-   "from": "anchor",
-   "to": "area",
-   "kind": "part",
-   "label": "",
-   "tail": "",
-   "head": ""
-  },
-  {
-   "from": "anchor",
-   "to": "moment",
-   "kind": "part",
-   "label": "",
-   "tail": "",
-   "head": ""
-  },
   {
    "from": "message",
    "to": "view",
@@ -274,7 +177,8 @@
    "head": "0..1"
   }
  ]
-}</script>
+}
+</script>
 <script>
 "use strict";
 const model = JSON.parse(document.getElementById("data").textContent);

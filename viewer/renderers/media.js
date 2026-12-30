@@ -1,17 +1,29 @@
+import { extension } from '../extension.js';
 import { escapeHTML } from '../html.js';
-import { mediaElement } from '../classify.js';
 
-export const commentOn = 'a moment of a video or a sound';
-export const hint = 'Pause where you want to comment; the comment is at that moment.';
+const VIDEO = new Map([['.mp4', 'video/mp4'], ['.m4v', 'video/mp4'], ['.webm', 'video/webm'], ['.mov', 'video/quicktime']]);
+const AUDIO = new Map([['.mp3', 'audio/mpeg'], ['.wav', 'audio/wav'], ['.m4a', 'audio/mp4'], ['.aac', 'audio/aac'], ['.ogg', 'audio/ogg'], ['.oga', 'audio/ogg'], ['.opus', 'audio/ogg'], ['.flac', 'audio/flac']]);
 
-export function page({ name, url, crossOrigin }) {
-  const tag = mediaElement(name);
-  const asked = crossOrigin === undefined ? '' : ` crossorigin="${escapeHTML(crossOrigin)}"`;
-  return `<${tag} id="media" controls preload="metadata"${asked} src="${escapeHTML(url)}"></${tag}>`;
+// Whether the browser plays the file depends on its codec, which the name
+// does not tell.
+export const shows = (name) => VIDEO.has(extension(name)) || AUDIO.has(extension(name));
+
+export const hint = () => 'Pause where you want to comment; the comment is at that moment.';
+
+function clock(seconds) {
+  const minutes = Math.floor(seconds / 60);
+  return `${minutes}:${(seconds - minutes * 60).toFixed(1).padStart(4, '0')}`;
+}
+
+export const where = ({ time }) => 'at ' + clock(time);
+
+export function page({ file }) {
+  const tag = VIDEO.has(extension(file.name)) ? 'video' : 'audio';
+  return `<${tag} class="media" controls preload="metadata" crossorigin="anonymous" aria-label="${escapeHTML(file.name)}" src="${escapeHTML(file.url)}"></${tag}>`;
 }
 
 export function start(view) {
-  const media = document.getElementById('media');
+  const media = view.content.querySelector('.media');
   const pick = () => {
     if (media.paused) view.point({ time: Math.round(media.currentTime * 10) / 10 });
   };
@@ -21,7 +33,6 @@ export function start(view) {
     // A moment has no place on the page to mark.
     mark() {},
     reveal(anchor) {
-      if (anchor.time === undefined) return null;
       media.pause();
       media.currentTime = anchor.time;
       return media;

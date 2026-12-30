@@ -1,8 +1,7 @@
-import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { version } from '../package.json';
-import { classify, HEAD, places } from '../viewer/index.js';
+import { Viewer } from '../viewer/index.js';
 import { DOWNLOAD, servedAs } from './served.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server';
@@ -13,7 +12,12 @@ import viewer from '../dist/app.html';
 // is of what the page and a tool's result agree on, and is raised by hand
 // when a page of before could not show a result of now: a page changed in
 // any other way keeps its name, and a chat takes it within the hour.
-const UI = 'ui://annone/viewer-1.html';
+const UI = 'ui://annone/viewer-2.html';
+// The kinds of file the Server takes. One the Viewer would only take a
+// comment on as a whole is refused: in a chat the human would have nothing
+// before them to review.
+const TAKEN = ['text', 'markdown', 'image', 'pdf', 'media', 'notebook'];
+
 const MAX_BYTES = 100 * 1024 * 1024;
 const KEPT_MS = 60 * 60 * 1000;
 
@@ -25,9 +29,9 @@ const fresh = (object) => Date.now() - object.uploaded.getTime() < KEPT_MS;
 // gives the file: so one file is taken from where it is once an hour,
 // however it is asked for, and nobody has a third party's server send a
 // file over and over through this one. What is kept is not the file as
-// such but what annone shows it as: its kind is told as it comes in, it is
-// served as that kind alone, and a file of a kind annone does not show is
-// refused: in a chat the human would have nothing before them to review.
+// such but what annone shows it as: its kind is told by its name, it is
+// served as that kind alone, and a file of a kind the Server does not take
+// is refused.
 async function keep(downloadUrl, name, own, bucket) {
   const url = new URL(downloadUrl);
   if (url.protocol !== 'https:') {
@@ -53,40 +57,18 @@ async function keep(downloadUrl, name, own, bucket) {
   if (length === null) await refuse("the file's address does not say how large the file is");
   const size = Number(length);
   if (size > MAX_BYTES) await refuse(`the file is ${size} bytes; annone shows up to ${MAX_BYTES}`);
-  const reader = response.body.getReader();
-  const first = [];
-  for (let read = 0; read < HEAD;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    first.push(value);
-    read += value.length;
-  }
-  const kind = classify(name, size, Buffer.concat(first).subarray(0, HEAD));
-  if (kind === 'other') {
-    await reader.cancel();
-    throw new Error(`annone does not show ${name}: it is of no kind annone shows, or a text too large to show`);
-  }
+  const kind = Viewer.kindOf(name);
+  if (!TAKEN.includes(kind)) await refuse(`annone does not show ${name}: its name tells no kind of file annone shows`);
   // The name is in the key only by what it makes of the file: the kind it
   // is shown as and the type it is served as.
   const type = servedAs(name, kind);
   const key = createHash('sha256').update([url.origin, etag, kind, type].join('\n')).digest('hex');
   const kept = await bucket.head(key);
   if (kept && fresh(kept)) {
-    await reader.cancel();
+    await response.body.cancel();
     return { key, kind };
   }
-  const { readable, writable } = new FixedLengthStream(size);
-  const rest = (async () => {
-    const writer = writable.getWriter();
-    for (const chunk of first) await writer.write(chunk);
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      await writer.write(value);
-    }
-    await writer.close();
-  })();
-  await Promise.all([rest, bucket.put(key, readable, { httpMetadata: { contentType: type } })]);
+  await bucket.put(key, response.body.pipeThrough(new FixedLengthStream(size)), { httpMetadata: { contentType: type } });
   return { key, kind };
 }
 
@@ -129,12 +111,16 @@ async function serve(request, bucket, page, key) {
   return new Response(object.body, { status: 206, headers });
 }
 
-const AFTER = 'The human now reviews it: they point at places in it and write comments. When they finish the review, a message comes with their comments, each with its place, or saying that they left none: wait for that message instead of asking what to change, and do not review the file yourself in their place. Show one file at a time: a human reviews one thing at a time, so show another file only after the message that this review is finished.';
+const AFTER = 'The human now reviews it: they point at places in it and write comments. When they finish the review, a message comes with their comments as YAML, each with its anchor, or saying that they left none: wait for that message instead of asking what to change, and do not review the file yourself in their place. Show one file at a time: a human reviews one thing at a time, so show another file only after the message that this review is finished.';
+
+// What an anchor says, for the agent that reads a review: the Viewer's
+// definition of a place, docs/model/viewer/interface.svg, in words.
+const ANCHOR = 'The anchor of a comment is the place it is on. In a text or a Markdown file it is `lines: [first, last]`, counted from 1. In an image it is `point: [x, y]` or `rect: [x, y, width, height]`, in fractions of the picture from its left and its top. In a PDF it is `page`, counted from 1, with `point` or `rect` as in an image, and with a rect `quote`, the text under it where there is some. In a video or a sound it is `time`, in seconds. In a notebook it is `cell`, counted from 1, and `part`: `source` with `lines` of the source of the cell, or `output` with `output`, counted from 1 in the cell, and `lines` of that output where it is text.';
 
 function shown(origin, name, { key, kind }) {
   return {
     content: [{ type: 'text', text: `${name} is with the human for review in the annone viewer. ${AFTER}` }],
-    _meta: { annone: { name, kind, url: `${origin}/files/${key}`, pdfjs: origin + '/pdfjs/' } },
+    _meta: { annone: { name, kind, hash: key, url: `${origin}/files/${key}`, pdfjs: origin + '/pdfjs/' } },
   };
 }
 
@@ -151,7 +137,7 @@ function newServer(origin, env) {
   server.registerResource('annone-viewer-earlier', new ResourceTemplate('ui://annone/{page}', { list: undefined }), { mimeType: RESOURCE_MIME_TYPE }, async (uri) => page(uri.href));
   registerAppTool(server, 'show_file_for_review', {
     title: 'Show a file for review',
-    description: `Shows a file to the human for their review in the annone viewer, where they point at places in it and comment. A comment is on ${places.join('; ')}. Use it for a file made or uploaded in this conversation that the human is to look over. ` + AFTER,
+    description: `Shows a file to the human for their review in the annone viewer, where they point at places in it and comment. It shows a text, a Markdown file, an image, a PDF, a video or a sound, and a Jupyter notebook, which it tells by the file's name. Use it for a file made or uploaded in this conversation that the human is to look over. ${AFTER} ${ANCHOR}`,
     inputSchema: {
       file: z.object({
         download_url: z.string(),

@@ -1,47 +1,58 @@
-// What kind a file is taken for, and the page made of it, for the kinds
-// whose page is text put together here.
+// How the Viewer makes what it does: the kind a name tells, and the page
+// made of a file, for the kinds whose page is text put together here.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { servedAs } from '../server/served.js';
-import { classify, HEAD } from '../viewer/classify.js';
+import { extension } from '../viewer/extension.js';
+import { Viewer } from '../viewer/index.js';
 import { renderers } from '../viewer/renderers/index.js';
 
-const bytes = (text) => new TextEncoder().encode(text);
-const kind = (name, content) => classify(name, content.length, content.subarray(0, HEAD));
+const row = (n, text) => `<tr><td class="n" data-line="${n}"><button type="button" aria-label="Line ${n}">${n}</button></td><td class="c">${text}</td></tr>`;
 
-test('a file is shown by what its name and its beginning say it is', () => {
-  for (const [name, content, expected] of [
-    ['figure.PNG', bytes('x'), 'image'],
-    ['demo.mp4', bytes('x'), 'media'],
-    ['talk.MP3', bytes('x'), 'media'],
-    ['paper.pdf', bytes('%PDF-1.4'), 'pdf'],
-    ['work.ipynb', bytes('{}'), 'notebook'],
-    ['report.md', bytes('# x'), 'markdown'],
-    ['notes.txt', bytes('first\n'), 'text'],
-    ['fix.patch', bytes('--- a\n+++ b\n'), 'text'],
-    ['short.html', bytes('<p>hi</p>'), 'text'],
-    ['data.bin', new Uint8Array([0x50, 0x4b, 0, 1, 2]), 'other'],
-    ['funny.txt', new Uint8Array([0x63, 0x61, 0x66, 0xc3]), 'other'],
-    ['huge.txt', new Uint8Array((8 << 20) + 1).fill(97), 'other'],
-    ['huge.md', new Uint8Array((8 << 20) + 1).fill(97), 'other'],
-  ]) assert.equal(kind(name, content), expected, name);
-  // A character cut by the end of the sample does not make a text binary.
-  const long = new Uint8Array(HEAD + 10).fill(97);
-  long.set(bytes('あ'), HEAD - 1);
-  assert.equal(kind('long.txt', long), 'text');
+test('the extension of a name is in lower case, with its dot, and is none where the name has none', () => {
+  for (const [name, expected] of [
+    ['notes.txt', '.txt'],
+    ['figure.PNG', '.png'],
+    ['archive.tar.gz', '.gz'],
+    ['docs/v1.2/notes.md', '.md'],
+    ['LICENSE', ''],
+    ['dir.d/notes', ''],
+  ]) assert.equal(extension(name), expected, name);
+});
+
+test('a kind is told by the name of a file, whatever its case, and a name that tells none is of the kind not shown', () => {
+  for (const [name, expected] of [
+    ['figure.PNG', 'image'],
+    ['demo.mp4', 'media'],
+    ['talk.MP3', 'media'],
+    ['paper.pdf', 'pdf'],
+    ['work.ipynb', 'notebook'],
+    ['report.md', 'markdown'],
+    ['notes.txt', 'text'],
+    ['fix.patch', 'text'],
+    ['short.html', 'text'],
+    ['dir.d/notes', 'other'],
+    ['LICENSE', 'other'],
+    ['data.bin', 'other'],
+  ]) assert.equal(Viewer.kindOf(name), expected, name);
 });
 
 test('a text is a row per line, escaped, with its empty lines and without a line for its final newline', async () => {
   const page = await renderers.text.page({ text: async () => 'first <b>line</b>\nsecond\n\nfourth\n' });
-  assert.ok(page.includes('<tr id="L1"><td class="n" data-line="1">1</td><td class="c">first &lt;b&gt;line&lt;/b&gt;</td></tr>'));
-  assert.ok(page.includes('<tr id="L3"><td class="n" data-line="3">3</td><td class="c"></td></tr>'));
-  assert.ok(page.includes('<tr id="L4"') && !page.includes('id="L5"'));
+  assert.ok(page.includes(row(1, 'first &lt;b&gt;line&lt;/b&gt;')));
+  assert.ok(page.includes(row(3, '')));
+  assert.ok(page.includes(row(4, 'fourth')) && !page.includes('data-line="5"'));
 });
 
-test('a Markdown page says of each block and list item which source lines it came from, leaves raw HTML out and sends links beside the page', async () => {
-  const source = "# Report\n\n![plot](../figs/plot.png) and <https://example.com/> and [more](more.md#top) and [gone](nowhere.md) and [top](#report) and https://example.com/bare\n\n<script>fetch('/')</script>\n\n- one\n- two\n  more\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n```py\ncode\n```\n";
-  const resolve = (to, what) => (to.startsWith('nowhere') ? null : to.includes(':') || to.startsWith('#') ? to : `/${what}/${to}`);
-  const page = await renderers.markdown.page({ text: async () => source, resolve });
+test('a Markdown page says of each block and list item which source lines it came from, leaves raw HTML out, asks where the files it names are and sends links beside the page', async () => {
+  const source = "# Report\n\n![plot](../figs/plot.png) and <https://example.com/> and [more](more.md#top) and [gone](nowhere.md) and [top](#report) and https://example.com/bare and [a program](vscode://open)\n\n<script>fetch('/')</script>\n\n- one\n- two\n  more\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n```py\ncode\n```\n";
+  const asked = [];
+  const links = {
+    resolveLink(path, type) {
+      asked.push([path, type]);
+      return path.startsWith('nowhere') ? undefined : `/${type}/${path}`;
+    },
+  };
+  const page = await renderers.markdown.page({ text: async () => source, links });
   for (const want of [
     '<div class="block" data-lines="1-1"><h1>Report</h1>',
     '<div class="block" data-lines="3-3"><p><img src="/image/../figs/plot.png" alt="plot">',
@@ -50,6 +61,7 @@ test('a Markdown page says of each block and list item which source lines it cam
     '<a target="_blank" rel="noopener">gone</a>',
     '<a href="#report">top</a>',
     '<a href="https://example.com/bare" target="_blank" rel="noopener">',
+    '<a target="_blank" rel="noopener">a program</a>',
     '<div class="block" data-lines="7-9"><ul>',
     '<li data-lines="7-7">one</li>',
     '<li data-lines="8-9">two',
@@ -57,8 +69,10 @@ test('a Markdown page says of each block and list item which source lines it cam
     '<div class="block" data-lines="16-16"><pre>',
   ]) assert.ok(page.includes(want), `the page lacks ${want}:\n${page}`);
   assert.ok(!page.includes('<script>'));
+  // Only the files the page names are asked of the application.
+  assert.deepEqual(asked, [['../figs/plot.png', 'image'], ['more.md#top', 'link'], ['nowhere.md', 'link']]);
   // The source is there too, by its lines.
-  assert.ok(page.includes('<td class="n" data-line="16">16</td><td class="c">code</td>'));
+  assert.ok(page.includes(row(16, 'code')));
 });
 
 test('a notebook is its cells with what they printed and drew, and nothing a cell holds is HTML of the page', async () => {
@@ -78,33 +92,22 @@ test('a notebook is its cells with what they printed and drew, and nothing a cel
       },
     ],
   };
-  const page = await renderers.notebook.page({ text: async () => JSON.stringify(nb), resolve: () => null });
+  const links = { resolveLink: () => undefined };
+  const page = await renderers.notebook.page({ text: async () => JSON.stringify(nb), links });
   for (const want of [
-    '<section class="cell markdown" data-cell="1" data-cell-id="intro"><div class="label">[1] markdown</div>',
+    '<section class="cell markdown" data-cell="1"><div class="label">[1] markdown</div><div class="source">',
     '<div class="block" data-lines="1-1"><h1>Sales</h1>',
     '<img src="data:image/png;base64,aGk=" alt="pasted">',
-    '<section class="cell code" data-cell="2" data-cell-id="load"><div class="label">[2] code · In [3]</div>',
-    '<tr><td class="n" data-line="2">2</td><td class="c">df.head()</td></tr>',
-    '<div class="output" data-output="1"><div class="label">output 1</div><pre class="stream stdout">loading &lt;1&gt;\n100%</pre>',
-    '<iframe class="html" sandbox="allow-same-origin" srcdoc="',
-    '<div class="output" data-output="3"><div class="label">output 3</div><img src="data:image/png;base64,aGk=" alt="">',
-    'This output (application/vnd.jupyter.widget-view+json) is not shown here.',
-    '<pre class="error">ValueError: bad</pre>',
+    '<section class="cell code" data-cell="2"><div class="label">[2] code · In [3]</div><div class="source">',
+    row(2, 'df.head()'),
+    // What a cell printed is lines, each to be pointed at; a figure, a
+    // table and what is not shown are pointed at whole, by their label.
+    '<div class="output" data-output="1"><div class="label">output 1</div><div class="stream stdout"><table class="text">' + row(1, 'loading &lt;1&gt;') + '\n' + row(2, '100%'),
+    '<div class="output" data-output="2"><button type="button" class="label">output 2</button><iframe class="html" sandbox="allow-same-origin" srcdoc="',
+    '<div class="output" data-output="3"><button type="button" class="label">output 3</button><img src="data:image/png;base64,aGk=" alt="">',
+    '<div class="output" data-output="4"><button type="button" class="label">output 4</button><p class="other">This output (application/vnd.jupyter.widget-view+json) is not shown here.</p>',
+    '<div class="output" data-output="5"><div class="label">output 5</div><div class="error"><table class="text">' + row(1, 'ValueError: bad'),
   ]) assert.ok(page.includes(want), `the page lacks ${want}:\n${page}`);
-  assert.ok(!page.includes('<b>raw</b>') && !page.includes('<script>') && !page.includes('id="L'));
-  await assert.rejects(renderers.notebook.page({ text: async () => '{"nbformat":3}', resolve: () => null }), /nbformat 3 is not read/);
-});
-
-test('a kept file is served as what annone shows it as, and as nothing a browser would run or follow', () => {
-  for (const [name, kind, type] of [
-    ['notes.txt', 'text', 'text/plain; charset=utf-8'],
-    ['page.html', 'text', 'text/plain; charset=utf-8'],
-    ['report.md', 'markdown', 'text/plain; charset=utf-8'],
-    ['work.ipynb', 'notebook', 'text/plain; charset=utf-8'],
-    ['figure.PNG', 'image', 'image/png'],
-    ['figure.svg', 'image', 'application/octet-stream'],
-    ['paper.pdf', 'pdf', 'application/octet-stream'],
-    ['demo.mp4', 'media', 'video/mp4'],
-    ['talk.MP3', 'media', 'audio/mpeg'],
-  ]) assert.equal(servedAs(name, kind), type, name);
+  assert.ok(!page.includes('<b>raw</b>') && !page.includes('<script>'));
+  await assert.rejects(renderers.notebook.page({ text: async () => '{"nbformat":3}', links }), /nbformat 3 is not read/);
 });
