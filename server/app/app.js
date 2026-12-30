@@ -38,10 +38,9 @@ function size() {
 }
 
 // What the chat keeps with the view, to show it again as it was.
-const STATE = 3;
 async function keep(state) {
   const viewState = app.getHostCapabilities()?.viewState;
-  if (viewState && !viewState.readOnly) await app.setViewState({ version: STATE, ...state });
+  if (viewState && !viewState.readOnly) await app.setViewState(state);
 }
 
 function notice(message) {
@@ -165,10 +164,6 @@ app.ontoolresult = async (result) => {
     return;
   }
   const saved = app.getHostContext()?.viewState;
-  if (saved && saved.version !== STATE) {
-    notice('This review was made with an earlier annone and cannot be shown here. Have the file shown again.');
-    return;
-  }
   try {
     await show(file, saved ?? { comments: [], finished: false });
   } catch (err) {

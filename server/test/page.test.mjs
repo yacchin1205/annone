@@ -219,7 +219,7 @@ test('a view opened again is as the chat kept it: its comments, and finished if 
   await first.view.getByText('Review finished.').waitFor();
   const finished = (await told(first.page)).states.at(-1);
   await first.page.close();
-  assert.deepEqual(Object.keys(open).sort(), ['comments', 'finished', 'version']);
+  assert.deepEqual(Object.keys(open).sort(), ['comments', 'finished']);
   assert.deepEqual(Object.keys(open.comments[0]).sort(), ['anchor', 'body', 'fileHash', 'id', 'resolved', 'time']);
 
   const again = await show('notes.txt', 'one\ntwo\n', { viewState: open });
