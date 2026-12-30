@@ -128,14 +128,13 @@ Viewer.pdfjs = '/pdfjs/';
 
 The viewer loads `build/pdf.min.mjs` and `build/pdf.worker.min.mjs` from that URL, and the contents of `cmaps/`, `standard_fonts/` and `wasm/`, laid out as in `node_modules/pdfjs-dist`.
 
-## Security
-
-Files are treated as untrusted content. Nothing in a file is executed:
+## How file content is rendered
 
 - Text files are displayed as plain text regardless of their format, including HTML and JavaScript.
 - Raw HTML in Markdown is removed.
 - HTML outputs in notebooks are rendered in a sandboxed iframe that runs no scripts and loads no external resources.
-- A link is active only if it is an `http:`, `https:` or `mailto:` URL, a link within the page, or a path resolved by the application. Links with other schemes, such as `javascript:`, are disabled.
+- A link is active only if it is an `http:`, `https:`, `mailto:` or `data:` URL, a link within the page, or a path resolved by the application. Links with other schemes, such as `javascript:`, are disabled.
+- An image that a Markdown file refers to by URL is requested by the browser. Whether it loads is determined by the Content Security Policy of the embedding page.
 
 ## License
 
