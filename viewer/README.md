@@ -28,8 +28,9 @@ const viewer = await Viewer.show(
   document.getElementById('viewer'),
   file,
   comments,
-  { commenting: true, resolving: true, copying: true },
+  { commenting: true, resolving: true, copying: true, handwriting: false },
   { resolveLink: (path, type) => undefined },
+  [],
 );
 
 const update = (next) => {
