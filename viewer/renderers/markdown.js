@@ -258,7 +258,6 @@ export async function render(view) {
     const line = content.scrollTop > 0 ? lineRead() : null;
     written.hidden = !written.hidden;
     page.element.hidden = !written.hidden;
-    content.classList.toggle('as-source', !written.hidden);
     name();
     const target = line === null ? null : written.hidden ? page.reveal([line, Infinity]) : text.row(line);
     if (target) content.scrollBy(0, target.getBoundingClientRect().top - content.getBoundingClientRect().top);

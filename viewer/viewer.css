@@ -57,8 +57,9 @@
 .annone table.text tr.focus td { background: #ffe08a; }
 
 /* markdown */
-.annone .content.markdown { max-width: 60em; }
-.annone .content.markdown.as-source { max-width: none; }
+/* A page is read at a width of lines an eye follows; the pane it is in is
+   as wide as the window leaves it, with the comments at its edge. */
+.annone .content.markdown .page { max-width: 60em; }
 .annone .md img { max-width: 100%; }
 .annone .md pre { position: relative; overflow: auto; padding: .75em; background: #f4f4f4; }
 .annone .md pre .copy-block { position: absolute; top: .3em; right: .3em; font: inherit; font-size: .75em; padding: 0 .5em; opacity: .6; cursor: pointer; }
@@ -98,7 +99,7 @@
 .annone .media { display: block; max-width: 100%; }
 
 /* notebook */
-.annone .content.notebook { max-width: 72em; }
+.annone .content.notebook .cell { max-width: 72em; }
 .annone .cell { margin: 0 0 1.2em; }
 .annone .cell .label { display: block; font-family: ui-monospace, monospace; font-size: .8em; color: #888; user-select: none; }
 .annone .cell button.label { background: none; border: 0; padding: 0; cursor: pointer; }
