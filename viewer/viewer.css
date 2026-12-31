@@ -7,8 +7,9 @@
 .annone * { box-sizing: border-box; }
 .annone > header { flex: none; display: flex; flex-wrap: wrap; gap: .3em 1em; align-items: baseline; padding: .5em 1em; border-bottom: 1px solid #ddd; background: #fafafa; }
 .annone > header .path { font-family: ui-monospace, monospace; font-size: .95em; }
-.annone > header .tools { display: flex; flex-wrap: wrap; gap: .3em 1em; align-items: baseline; margin-left: auto; }
-.annone > header .tools button { font: inherit; font-size: .85em; padding: .1em .7em; cursor: pointer; }
+/* One size for all that is among the tools, a renderer's and the application's too: no tool sets its own. */
+.annone > header .tools { display: flex; flex-wrap: wrap; gap: .3em 1em; align-items: baseline; margin-left: auto; font-size: .85em; }
+.annone > header .tools button { font: inherit; padding: .1em .7em; cursor: pointer; }
 .annone .status { color: #666; font-size: .9em; }
 .annone .status:empty { display: none; }
 .annone[data-copying="false"] .copy { display: none; }
@@ -16,12 +17,26 @@
 .annone .content { flex: 1 1 auto; min-width: 0; min-height: 0; overflow: auto; padding: 1em 1.5em 4em; }
 .annone .comments { flex: 0 0 24em; overflow: auto; padding: 1em; border-left: 1px solid #ddd; background: #fafafa; }
 .annone .comments h2 { margin: 0 0 .5em; font-size: 1em; }
+/* Writing by hand takes the comments' place while it is chosen. */
+.annone aside[hidden] { display: none; }
+.annone aside.hand { flex: 0 0 24em; overflow: auto; padding: 1em; border-left: 1px solid #ddd; background: #fafafa; }
+.annone aside.hand h2 { margin: 0 0 .5em; font-size: 1em; }
+.annone aside.hand p { margin: .4em 0; font-size: .9em; }
+.annone aside.hand canvas { display: block; width: 13em; height: 13em; margin: .6em 0; image-rendering: pixelated; border: 1px solid #ccc; }
+.annone aside.hand a { font-size: .9em; }
+.annone aside.hand button { font: inherit; font-size: .85em; padding: .1em .7em; cursor: pointer; }
+.annone aside.hand .written { list-style: none; margin: 1em 0 0; padding: 0; }
+.annone aside.hand .written li { margin: 0 0 .8em; padding: .5em; border: 1px solid #ddd; border-radius: 4px; background: #fff; }
+.annone aside.hand .written img { display: block; max-width: 100%; max-height: 12em; border: 1px solid #ddd; }
+.annone aside.hand .written .when { display: block; font-size: .85em; color: #555; }
+.annone > header .tools button[aria-pressed="true"] { background: #dbe7ff; border-color: #6b93e6; }
 .annone .list { list-style: none; margin: 0; padding: 0; }
 .annone .list li { padding: .6em; margin-bottom: .6em; background: #fff; border: 1px solid #ddd; border-radius: 4px; }
 .annone .list li.resolved { opacity: .55; }
 .annone .list .where { display: block; font: inherit; font-size: .85em; color: #555; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
 .annone .list .where:hover { text-decoration: underline; }
-.annone .list .stale { font-size: .85em; color: #b26a00; }
+.annone .list .stale, .annone aside.hand .stale { font-size: .85em; color: #b26a00; }
+.annone aside.hand .stale { display: block; }
 .annone .list .body { white-space: pre-wrap; margin: .3em 0; }
 .annone .list textarea { width: 100%; min-height: 5em; font: inherit; padding: .4em; margin: .3em 0; }
 .annone .list .tools { display: flex; flex-wrap: wrap; gap: .8em; font-size: .85em; }
@@ -43,6 +58,7 @@
      is to be seen whole. */
   .annone .content { flex: 1 100000 auto; min-height: 8em; }
   .annone .comments { flex: 0 1 auto; min-height: 8em; max-height: 18em; border-left: 0; border-top: 1px solid #ddd; }
+  .annone aside.hand { flex: 0 1 auto; min-height: 8em; max-height: 22em; border-left: 0; border-top: 1px solid #ddd; }
 }
 
 /* text */
@@ -77,7 +93,7 @@
 /* image */
 .annone .canvas { position: relative; display: inline-block; max-width: 100%; cursor: crosshair; user-select: none; }
 .annone .canvas img { display: block; max-width: 100%; height: auto; }
-.annone .zoom-bar { display: flex; gap: .3em; align-items: center; font-size: .9em; }
+.annone .zoom-bar { display: flex; gap: .3em; align-items: center; }
 .annone .zoom-bar .zoom { width: 4em; font: inherit; text-align: right; }
 .annone .content.zoomed .canvas, .annone .content.zoomed .canvas img, .annone .content.zoomed .canvas.page canvas { max-width: none; }
 .annone .canvas.page { display: block; width: max-content; margin: 0 0 1em; box-shadow: 0 0 0 1px #ccc; }
@@ -86,7 +102,7 @@
 .annone .canvas.focus { outline: 3px solid #ffe08a; }
 .annone .canvas .hit { position: absolute; background: rgba(255, 200, 0, .35); pointer-events: none; }
 .annone .canvas .hit.current { background: rgba(255, 120, 0, .5); outline: 2px solid #e65c00; }
-.annone .pdf-bar { display: flex; flex-wrap: wrap; gap: .3em; align-items: center; font-size: .9em; }
+.annone .pdf-bar { display: flex; flex-wrap: wrap; gap: .3em; align-items: center; }
 .annone .pdf-bar .page-no { width: 4em; font: inherit; text-align: right; }
 .annone .pdf-bar .find { width: 14em; font: inherit; margin-left: 1em; }
 .annone .find-count { color: #666; min-width: 5em; }

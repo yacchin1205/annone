@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { Viewer } from 'annone';
 import { version } from './package.json';
+import { review, SEALED, SEALED_MS } from './review/relay.js';
 import { DOWNLOAD, servedAs } from './served.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server';
@@ -111,7 +112,7 @@ async function serve(request, bucket, page, key) {
   return new Response(object.body, { status: 206, headers });
 }
 
-const AFTER = 'The human now reviews it: they point at places in it and write comments. When they finish the review, a message comes with their comments as YAML, each with its anchor, or saying that they left none: wait for that message instead of asking what to change, and do not review the file yourself in their place. Show one file at a time: a human reviews one thing at a time, so show another file only after the message that this review is finished.';
+const AFTER = 'The human now reviews it: they point at places in it and write comments. They may also write on it by hand. When they finish the review, a message comes with their comments as YAML, each with its anchor, and with pictures of the file as they saw it with what they wrote on it by hand, or saying that they left none: wait for that message instead of asking what to change, and do not review the file yourself in their place. Show one file at a time: a human reviews one thing at a time, so show another file only after the message that this review is finished.';
 
 // What an anchor says, for the agent that reads a review: the Viewer's
 // definition of a place, docs/model/viewer/interface.svg, in words.
@@ -160,6 +161,9 @@ export default {
     if (request.method === 'GET' && url.pathname.startsWith('/files/')) {
       return serve(request, env.FILES, pageOrigin(url.origin + '/mcp'), url.pathname.slice('/files/'.length));
     }
+    if (url.pathname.startsWith('/review/')) {
+      return review(request, env.FILES, url.pathname.slice('/review/'.length));
+    }
     if (url.pathname !== '/mcp') {
       return new Response(null, { status: 404 });
     }
@@ -173,7 +177,9 @@ export default {
     let cursor;
     do {
       const listed = await env.FILES.list({ cursor });
-      const old = listed.objects.filter((object) => !fresh(object)).map((object) => object.key);
+      // A sealed picture nobody took is gone sooner than the rest.
+      const kept = (object) => (object.key.startsWith(SEALED) ? Date.now() - object.uploaded.getTime() < SEALED_MS : fresh(object));
+      const old = listed.objects.filter((object) => !kept(object)).map((object) => object.key);
       if (old.length) await env.FILES.delete(old);
       cursor = listed.truncated ? listed.cursor : undefined;
     } while (cursor);

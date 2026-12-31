@@ -9,12 +9,50 @@ import { mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { fileURLToPath } from 'node:url';
 import { pdf, wav, webm } from '../../test/files.mjs';
+import { digest, keyPair, proof, sealing, secret, TO_DEVICE, TO_VIEW } from '../sealing.js';
 
 const root = new URL('..', import.meta.url);
 const pdfjs = new URL('.', import.meta.resolve('pdfjs-dist/package.json'));
 const types = { '.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html' };
 let server, browser, origin;
+// The review tool's part, played here: it keeps what a view and a device
+// leave for each other, and lets a device join by the token good now.
+const pairings = new Map();
+async function reviewTool(req, res, path) {
+  const [id, what, way] = path.split('/');
+  const chunks = [];
+  for await (const chunk of req) chunks.push(chunk);
+  const body = Buffer.concat(chunks);
+  const end = (status, type, content) => { res.statusCode = status; if (type) res.setHeader('content-type', type); res.end(content); };
+  if (what === undefined && req.method === 'PUT') {
+    pairings.set(id, { ...pairings.get(id), token: JSON.parse(body).token, before: pairings.get(id)?.token, pictures: pairings.get(id)?.pictures ?? {} });
+    return end(204);
+  }
+  const pairing = pairings.get(id);
+  if (!pairing) return end(404);
+  if (what === undefined && req.method === 'DELETE') {
+    pairings.delete(id);
+    return end(204);
+  }
+  if (what === 'device' && req.method === 'POST') {
+    const joining = JSON.parse(body);
+    if (pairing.device) return end(409);
+    if (![pairing.token, pairing.before].includes(await digest(joining.token))) return end(410);
+    pairing.device = { key: joining.key, proof: joining.proof };
+    return end(204);
+  }
+  if (what === 'device') return pairing.device ? end(200, 'application/json', JSON.stringify(pairing.device)) : end(204);
+  if (req.method === 'PUT') {
+    pairing.pictures[way] = body;
+    return end(204);
+  }
+  const sealed = pairing.pictures[way];
+  delete pairing.pictures[way];
+  return sealed ? end(200, 'application/octet-stream', sealed) : end(204);
+}
 const complaints = [];
+// What was asked of the server that a file names and no page is to load.
+const asked = [];
 // Where the tests are filmed for a human to watch: one film of them all, in
 // one page, slowed so that they can follow, with what each test says as a
 // caption.
@@ -27,7 +65,9 @@ before(async () => {
     // The policy isotty's viewer is served under, with what a page that
     // holds the file itself needs added: its own images and frames.
     res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self' blob:; font-src 'self'; media-src 'self' blob:; frame-src 'self'");
-    if (path === '/') {
+    if (path.startsWith('/review/pairings/')) {
+      reviewTool(req, res, path.slice('/review/pairings/'.length));
+    } else if (path === '/') {
       res.setHeader('content-type', 'text/html');
       res.end('<!doctype html><meta charset="utf-8"><title>The application</title><link rel="stylesheet" href="/viewer.css"><link rel="stylesheet" href="/application.css"><body><p id="before">The application\'s own, above.</p><div id="place"></div><p id="after">The application\'s own, below.</p><script type="module" src="/application.js"></script>');
     } else if (path === '/application.js') {
@@ -49,6 +89,7 @@ before(async () => {
       res.setHeader('content-type', types[path.slice(path.lastIndexOf('.'))] ?? 'application/octet-stream');
       res.end(readFileSync(new URL(path.slice('/pdfjs/'.length), pdfjs)));
     } else {
+      if (path.startsWith('/elsewhere/')) asked.push(path);
       res.statusCode = path === '/favicon.ico' ? 204 : 404;
       res.end();
     }
@@ -71,13 +112,14 @@ after(async () => {
   server.close();
 });
 
-const ALL = { commenting: true, resolving: true, copying: true };
+const ALL = { commenting: true, resolving: true, copying: true, handwriting: true };
 const HASH = 'sha256:now';
 const comment = (id, anchor, body, more = {}) => ({ id, time: '2026-12-29T09:00:00Z', fileHash: HASH, anchor, body, resolved: false, ...more });
 
 // The application shows a file: what it gives the Viewer.
-async function show(t, name, content, { type = 'application/octet-stream', kind, comments = [], permission = ALL, links = {} } = {}) {
-  const page = film ?? await open();
+async function show(t, name, content, { type = 'application/octet-stream', kind, comments = [], permission = ALL, links = {}, dense = false } = {}) {
+  // A screen of fine pixels is one of its own, and is not in the film.
+  const page = dense ? await open(2) : film ?? await open();
   await page.goto(origin + '/');
   await page.waitForFunction(() => typeof window.show === 'function');
   if (films) await page.evaluate((title) => document.body.append(Object.assign(document.createElement('p'), { id: 'caption', textContent: title })), t.name);
@@ -87,14 +129,14 @@ async function show(t, name, content, { type = 'application/octet-stream', kind,
 }
 
 // A page of its own for a test, or the one page of the film.
-async function open() {
+async function open(pixels = 1) {
   const size = { width: 1200, height: 900 };
-  const context = await browser.newContext({ viewport: size, permissions: ['clipboard-read', 'clipboard-write'], ...(films ? { recordVideo: { dir: films, size } } : {}) });
+  const context = await browser.newContext({ viewport: size, deviceScaleFactor: pixels, permissions: ['clipboard-read', 'clipboard-write'], ...(films && pixels === 1 ? { recordVideo: { dir: films, size } } : {}) });
   const page = await context.newPage();
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') complaints.push(m.text()); });
   page.on('pageerror', (e) => complaints.push(e.message));
   page.on('dialog', (d) => { complaints.push(`a dialog opened: ${d.message()}`); d.dismiss(); });
-  if (films) film = page;
+  if (films && pixels === 1) film = page;
   return page;
 }
 
@@ -106,7 +148,7 @@ async function shown(page) {
 
 // What the Viewer sent the application, without the signals about a draft
 // unless they are asked for.
-const sent = (page, draft = false) => page.evaluate((d) => window.signals.filter((s) => d || s.signal !== 'draft'), draft);
+const sent = (page, draft = false) => page.evaluate((d) => window.signals.filter((s) => d || s.signal !== 'unsavedCommentChanged'), draft);
 const file = (page, name) => page.getByRole('article', { name });
 const comments = (page) => page.getByRole('complementary', { name: 'Comments' });
 const listed = (page) => comments(page).getByRole('listitem');
@@ -290,7 +332,7 @@ test('the human comments on a line and on a range of lines of a text, and change
   await line(text, 3).click({ modifiers: ['Shift'] });
   await seen(composer(page).getByText('Comment on lines 2–3'));
   await write(page, 'these two');
-  assert.deepEqual(await sent(page), [{ signal: 'addition', anchor: { lines: [2, 3] }, body: 'these two' }]);
+  assert.deepEqual(await sent(page), [{ signal: 'commentAdded', anchor: { lines: [2, 3] }, body: 'these two' }]);
   const said = listed(page);
   await seen(said.getByText('these two', { exact: true }));
   await seen(said.getByRole('button', { name: /^lines 2–3 · / }));
@@ -300,7 +342,7 @@ test('the human comments on a line and on a range of lines of a text, and change
   await said.getByLabel('Comment').fill('these two, I mean');
   await said.getByRole('button', { name: 'Save' }).click();
   await seen(said.getByText('these two, I mean', { exact: true }));
-  assert.deepEqual((await sent(page)).at(-1), { signal: 'revision', id: 'c1', body: 'these two, I mean' });
+  assert.deepEqual((await sent(page)).at(-1), { signal: 'commentRevised', id: 'c1', body: 'these two, I mean' });
 
   await said.getByRole('button', { name: 'Delete' }).click();
   await said.getByRole('button', { name: 'Keep it' }).click();
@@ -309,7 +351,7 @@ test('the human comments on a line and on a range of lines of a text, and change
   await said.getByRole('button', { name: 'Delete' }).click();
   await said.getByRole('button', { name: 'Delete it' }).click();
   await unseen(listed(page));
-  assert.deepEqual((await sent(page)).at(-1), { signal: 'removal', id: 'c1' });
+  assert.deepEqual((await sent(page)).at(-1), { signal: 'commentRemoved', id: 'c1' });
   await shown(page);
 });
 
@@ -322,8 +364,8 @@ test('the human comments on a block of a Markdown page, which is lines of its so
   await report.getByText('two', { exact: true }).click();
   await write(page, 'on the item');
   assert.deepEqual(await sent(page), [
-    { signal: 'addition', anchor: { lines: [3, 4] }, body: 'on the paragraph' },
-    { signal: 'addition', anchor: { lines: [7, 7] }, body: 'on the item' },
+    { signal: 'commentAdded', anchor: { lines: [3, 4] }, body: 'on the paragraph' },
+    { signal: 'commentAdded', anchor: { lines: [7, 7] }, body: 'on the item' },
   ]);
   await shown(page);
 });
@@ -386,7 +428,7 @@ test('the human comments on the moment a video is paused at, and goes back to it
   await seek(1.5);
   await seen(composer(page).getByText('Comment on at 0:01.5'));
   await write(page, 'this frame');
-  assert.deepEqual(await sent(page), [{ signal: 'addition', anchor: { time: 1.5 }, body: 'this frame' }]);
+  assert.deepEqual(await sent(page), [{ signal: 'commentAdded', anchor: { time: 1.5 }, body: 'this frame' }]);
   await seek(0.2);
   await composer(page).getByRole('button', { name: 'Cancel' }).click();
   await listed(page).getByRole('button', { name: /^at 0:01\.5 · / }).click();
@@ -404,7 +446,7 @@ test('the human comments on a moment of a sound', async (t) => {
   }));
   await seen(composer(page).getByText('Comment on at 0:00.5'));
   await write(page, 'a click here');
-  assert.deepEqual(await sent(page), [{ signal: 'addition', anchor: { time: 0.5 }, body: 'a click here' }]);
+  assert.deepEqual(await sent(page), [{ signal: 'commentAdded', anchor: { time: 0.5 }, body: 'a click here' }]);
   await shown(page);
 });
 
@@ -427,11 +469,11 @@ test('the human comments on a line of a cell, on a line of what it printed, and 
   await work.getByRole('button', { name: 'output 3' }).click();
   await write(page, 'this figure');
   assert.deepEqual(await sent(page), [
-    { signal: 'addition', anchor: { cell: 1, part: 'source', lines: [3, 3] }, body: 'this paragraph' },
-    { signal: 'addition', anchor: { cell: 2, part: 'source', lines: [2, 2] }, body: 'this call' },
-    { signal: 'addition', anchor: { cell: 2, part: 'output', output: 1, lines: [2, 3] }, body: 'these lines' },
-    { signal: 'addition', anchor: { cell: 2, part: 'output', output: 2 }, body: 'this table' },
-    { signal: 'addition', anchor: { cell: 2, part: 'output', output: 3 }, body: 'this figure' },
+    { signal: 'commentAdded', anchor: { cell: 1, part: 'source', lines: [3, 3] }, body: 'this paragraph' },
+    { signal: 'commentAdded', anchor: { cell: 2, part: 'source', lines: [2, 2] }, body: 'this call' },
+    { signal: 'commentAdded', anchor: { cell: 2, part: 'output', output: 1, lines: [2, 3] }, body: 'these lines' },
+    { signal: 'commentAdded', anchor: { cell: 2, part: 'output', output: 2 }, body: 'this table' },
+    { signal: 'commentAdded', anchor: { cell: 2, part: 'output', output: 3 }, body: 'this figure' },
   ]);
   // A cell as a whole, and what a cell printed as a whole, take none.
   await unseen(work.getByRole('button', { name: 'output 1' }));
@@ -443,7 +485,7 @@ test('the human comments on a file that is not shown as a whole', async (t) => {
   const page = await show(t, 'data.bin', Buffer.from([0, 1, 2]));
   await seen(composer(page).getByText('Comment on the whole file'));
   await write(page, 'the whole of it');
-  assert.deepEqual(await sent(page), [{ signal: 'addition', anchor: {}, body: 'the whole of it' }]);
+  assert.deepEqual(await sent(page), [{ signal: 'commentAdded', anchor: {}, body: 'the whole of it' }]);
   await seen(composer(page));
   await shown(page);
 });
@@ -451,7 +493,7 @@ test('the human comments on a file that is not shown as a whole', async (t) => {
 test('the application learns when the human has words not saved yet, and when no longer', async (t) => {
   const page = await show(t, 'notes.txt', 'one\ntwo\n', { comments: [comment('a', { lines: [1, 1] }, 'first')] });
   const text = file(page, 'notes.txt');
-  const drafts = async () => (await sent(page, true)).filter((s) => s.signal === 'draft').map((s) => s.present);
+  const drafts = async () => (await sent(page, true)).filter((s) => s.signal === 'unsavedCommentChanged').map((s) => s.present);
   await line(text, 2).click();
   assert.deepEqual(await drafts(), [], 'a place pointed at, with nothing written yet');
   await composer(page).getByLabel('Your comment').fill('half a thought');
@@ -508,7 +550,7 @@ test('the human is told which comments were made on the file before it changed',
 
 test('the human does only what the application permits, also when that changes while the file is shown', async (t) => {
   const given = [comment('a', { lines: [1, 1] }, 'first')];
-  const page = await show(t, 'notes.txt', 'one\ntwo\n', { comments: given, permission: { commenting: false, resolving: false, copying: false } });
+  const page = await show(t, 'notes.txt', 'one\ntwo\n', { comments: given, permission: { commenting: false, resolving: false, copying: false, handwriting: false } });
   const text = file(page, 'notes.txt');
   await seen(listed(page).getByText('first', { exact: true }));
   await line(text, 2).click();
@@ -518,18 +560,18 @@ test('the human does only what the application permits, also when that changes w
   await unseen(listed(page).getByRole('checkbox'));
   await unseen(page.getByRole('button', { name: 'Copy file' }));
 
-  await page.evaluate(() => window.viewer.setPermission({ commenting: true, resolving: false, copying: false }));
+  await page.evaluate(() => window.viewer.setPermission({ commenting: true, resolving: false, copying: false, handwriting: false }));
   await line(text, 2).click();
   await composer(page).getByLabel('Your comment').fill('half a thought');
   await seen(listed(page).getByRole('button', { name: 'Edit' }));
   await unseen(listed(page).getByRole('checkbox'));
 
-  await page.evaluate(() => window.viewer.setPermission({ commenting: false, resolving: true, copying: true }));
+  await page.evaluate(() => window.viewer.setPermission({ commenting: false, resolving: true, copying: true, handwriting: false }));
   await unseen(composer(page));
   await unseen(listed(page).getByRole('button', { name: 'Edit' }));
   await seen(listed(page).getByRole('checkbox', { name: 'resolved' }));
   await seen(page.getByRole('button', { name: 'Copy file' }));
-  assert.deepEqual(await sent(page, true), [{ signal: 'draft', present: true }, { signal: 'draft', present: false }]);
+  assert.deepEqual(await sent(page, true), [{ signal: 'unsavedCommentChanged', present: true }, { signal: 'unsavedCommentChanged', present: false }]);
   await shown(page);
 });
 
@@ -544,10 +586,10 @@ test('the human marks a comment resolved, on a file that has changed since, and 
   assert.equal(await first.getByRole('checkbox', { name: 'resolved' }).isChecked(), false);
   assert.equal(await second.getByRole('checkbox', { name: 'resolved' }).isChecked(), true);
   await first.getByRole('checkbox', { name: 'resolved' }).check();
-  assert.deepEqual(await sent(page), [{ signal: 'resolution', id: 'a', resolved: true }]);
+  assert.deepEqual(await sent(page), [{ signal: 'commentResolved', id: 'a', resolved: true }]);
   assert.equal(await first.getByRole('checkbox', { name: 'resolved' }).isChecked(), true);
   await second.getByRole('checkbox', { name: 'resolved' }).uncheck();
-  assert.deepEqual((await sent(page)).at(-1), { signal: 'resolution', id: 'b', resolved: false });
+  assert.deepEqual((await sent(page)).at(-1), { signal: 'commentResolved', id: 'b', resolved: false });
   assert.equal(await second.getByRole('checkbox', { name: 'resolved' }).isChecked(), false);
   await shown(page);
 });
@@ -573,7 +615,213 @@ test('the human copies the file as it is, and what they select of it with its em
   await shown(page);
 });
 
-test('the browser complained of nothing but the script it kept from running', () => {
-  const kept = "Blocked script execution in 'about:srcdoc' because the document's frame is sandboxed and the 'allow-scripts' permission is not set.";
-  assert.deepEqual(complaints.filter((c) => c !== kept), []);
+// The device a human writes on, played here: it joins by an address as a
+// device does, with what it and the view really share to seal and open.
+async function device(address) {
+  const at = new URL(address);
+  const { s: id, t: token, a: auth, k: viewKey } = Object.fromEntries(new URLSearchParams(at.hash.slice(1)));
+  const holds = secret(16);
+  const keys = await keyPair();
+  const ask = (method, path, body) => fetch(`${at.origin}/review/pairings/${id}/${path}`, { method, headers: { authorization: `Bearer ${holds}` }, body });
+  const joined = await ask('POST', 'device', JSON.stringify({ token, key: keys.publicKey, proof: await proof(auth, keys.publicKey) }));
+  if (joined.status !== 204) return { joined: joined.status };
+  const seals = await sealing(keys.privateKey, viewKey, id);
+  return {
+    id,
+    joined: joined.status,
+    // What the view hands the device, once it is there.
+    async handed() {
+      for (;;) {
+        const sealed = await ask('GET', `pictures/${TO_DEVICE}`);
+        if (sealed.status === 200) return seals.open(TO_DEVICE, await sealed.arrayBuffer());
+        await new Promise((done) => setTimeout(done, 200));
+      }
+    },
+    write: async (picture) => ask('PUT', `pictures/${TO_VIEW}`, await seals.seal(TO_VIEW, picture)),
+  };
+}
+
+const told = async (page, signal, count = 1) => {
+  await page.waitForFunction(([name, n]) => window.signals.filter((s) => s.signal === name).length >= n, [signal, count], { timeout: 30000 });
+  return (await sent(page)).filter((s) => s.signal === signal);
+};
+const byHand = (page) => page.getByRole('complementary', { name: 'Writing by hand' });
+// The human says that the device that read the code is theirs.
+const accept = (page) => byHand(page).getByRole('button', { name: 'Send to this device' }).click();
+// The address the human's device reads as a code, taken here as the link
+// beside it.
+const address = (page) => byHand(page).getByRole('link', { name: 'Or open the page to write on in this browser' }).getAttribute('href');
+
+test('the human gets a short-lived address of the review tool, and the device that joins by it is handed the file as they see it', async (t) => {
+  const page = await show(t, 'long.txt', Array.from({ length: 400 }, (_, i) => `line ${i + 1}`).join('\n') + '\n');
+  const long = file(page, 'long.txt');
+  await page.getByRole('button', { name: 'Write by hand' }).click();
+  await seen(byHand(page).getByRole('img', { name: 'The code for the device to read' }));
+  // The human is told how long the code stays.
+  await seen(byHand(page).getByText(/^Expires in \d+ s$/));
+  const first = await address(page);
+  assert.ok(first.startsWith(origin + '/write#'), first);
+  // An address is good for a little while: the next one takes its place,
+  // and the one read just before that still lets the device in, which is
+  // opening the page meanwhile.
+  const next = async (before) => {
+    await page.waitForFunction((was) => document.querySelector('aside.hand a').href !== was, before, { timeout: 30000 });
+    return address(page);
+  };
+  const second = await next(first);
+  const third = await next(second);
+  assert.equal((await device(first)).joined, 410, 'an address of two before');
+  const tablet = await device(second);
+  assert.equal(tablet.joined, 204, 'the address of just before');
+  assert.equal((await device(third)).joined, 409, 'an address once a device has joined');
+  // The device has nothing until the human says it is theirs: they show
+  // the part to write on, and send it.
+  await seen(byHand(page).getByText('A device has read the code.'));
+  await line(long, 300).scrollIntoViewIfNeeded();
+  await seen(line(long, 300));
+  assert.equal(pairings.get(tablet.id).pictures.device, undefined, 'nothing is handed before the human says so');
+  await accept(page);
+  await seen(byHand(page).getByText('Your device has the part of the file that was shown here.'));
+
+  // What the device is handed is a picture of what is in the window, at
+  // the size it is seen: here, the lines the human scrolled to.
+  const handed = await tablet.handed();
+  assert.equal(handed.type, 'image/png');
+  const [seenAs, drawn] = await page.evaluate(async (bytes) => {
+    const picture = await createImageBitmap(new Blob([new Uint8Array(bytes)], { type: 'image/png' }));
+    const content = document.querySelector('#place article');
+    const canvas = new OffscreenCanvas(picture.width, picture.height);
+    const c = canvas.getContext('2d');
+    c.drawImage(picture, 0, 0);
+    const pixels = c.getImageData(0, 0, picture.width, picture.height).data;
+    let dark = 0;
+    for (let i = 0; i < pixels.length; i += 4) if (pixels[i] < 128) dark += 1;
+    return [[picture.width, picture.height, content.clientWidth * devicePixelRatio, content.clientHeight * devicePixelRatio], dark];
+  }, Array.from(new Uint8Array(await handed.arrayBuffer())));
+  assert.deepEqual(seenAs.slice(0, 2), seenAs.slice(2), 'the picture is as large as the window');
+  assert.ok(drawn > 500, `the picture shows the text: ${drawn} dark pixels`);
+  await shown(page);
+});
+
+test('the device is handed a table a notebook printed as the human sees it, and nothing the table names is loaded for that', async (t) => {
+  // A figure the frame shows, and an image it keeps from loading.
+  const figure = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><rect width="200" height="100"/></svg>');
+  const printed = `<table><tr><td>in a table</td></tr></table><img src="${figure}"><img src="/elsewhere/image.png">`;
+  const page = await show(t, 'work.ipynb', JSON.stringify({ nbformat: 4, cells: [{ cell_type: 'code', execution_count: 1, source: 'table', outputs: [{ output_type: 'execute_result', data: { 'text/html': printed } }] }] }));
+  await seen(page.frameLocator('iframe.html').getByText('in a table'));
+  await page.getByRole('button', { name: 'Write by hand' }).click();
+  const tablet = await device(await address(page));
+  await accept(page);
+  const handed = await tablet.handed();
+  const dark = await page.evaluate(async (bytes) => {
+    const picture = await createImageBitmap(new Blob([new Uint8Array(bytes)], { type: 'image/png' }));
+    const canvas = new OffscreenCanvas(picture.width, picture.height);
+    const c = canvas.getContext('2d');
+    c.drawImage(picture, 0, 0);
+    const pixels = c.getImageData(0, 0, picture.width, picture.height).data;
+    let count = 0;
+    for (let i = 0; i < pixels.length; i += 4) if (pixels[i] < 40 && pixels[i + 1] < 40 && pixels[i + 2] < 40) count += 1;
+    return count;
+  }, Array.from(new Uint8Array(await handed.arrayBuffer())));
+  assert.ok(dark > 200 * 100 * 0.8, `the picture shows the figure beside the table: ${dark} black pixels`);
+  assert.deepEqual(asked, []);
+  await shown(page);
+});
+
+test('the device is handed a picture no larger than passes, of a file that makes a large one', async (t) => {
+  // Noise on a screen of fine pixels: a picture of it as it is would be
+  // several times what passes.
+  const page = await open(2);
+  await page.goto(origin + '/');
+  const noise = await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 1600, height: 1400 });
+    const c = canvas.getContext('2d');
+    const pixels = c.createImageData(canvas.width, canvas.height);
+    for (let i = 0; i < pixels.data.length; i++) pixels.data[i] = i % 4 === 3 ? 255 : Math.random() * 256;
+    c.putImageData(pixels, 0, 0);
+    return canvas.toDataURL('image/png').split(',')[1];
+  });
+  await page.context().close();
+  const dense = await show(t, 'noise.png', Buffer.from(noise, 'base64'), { type: 'image/png', dense: true });
+  await seen(file(dense, 'noise.png').getByRole('img'));
+  await dense.getByRole('button', { name: 'Write by hand' }).click();
+  const tablet = await device(await address(dense));
+  await accept(dense);
+  const handed = await tablet.handed();
+  assert.equal(handed.type, 'image/jpeg', 'with less detail than as it is');
+  assert.ok(handed.size <= 2 * 1024 * 1024, `${handed.size} bytes`);
+  assert.ok(handed.size > 1024 * 1024, `no smaller than it need be: ${handed.size} bytes`);
+  await dense.context().close();
+});
+
+test('the application receives what the human wrote on the file by hand, each time they write, and what they take back', async (t) => {
+  const page = await show(t, 'notes.txt', 'one\ntwo\nthree\n');
+  // What comes back is a picture: here one of each colour, to tell them apart.
+  const picture = (colour) => page.evaluate(async (fill) => {
+    const canvas = new OffscreenCanvas(40, 20);
+    const c = canvas.getContext('2d');
+    c.fillStyle = fill;
+    c.fillRect(0, 0, 40, 20);
+    return Array.from(new Uint8Array(await (await canvas.convertToBlob({ type: 'image/jpeg' })).arrayBuffer()));
+  }, colour);
+  await page.getByRole('button', { name: 'Write by hand' }).click();
+  const first = await device(await address(page));
+  await accept(page);
+  await first.handed();
+  // The application learns that the device has the file and has not sent
+  // it back, and then that it has.
+  assert.deepEqual(await told(page, 'unsavedHandwritingChanged'), [{ signal: 'unsavedHandwritingChanged', present: true }]);
+  const red = await picture('red');
+  await first.write(new Blob([new Uint8Array(red)], { type: 'image/jpeg' }));
+  const [one] = await told(page, 'handwritingAdded');
+  assert.equal(one.type, 'image/jpeg');
+  assert.deepEqual((await told(page, 'unsavedHandwritingChanged', 2)).at(-1), { signal: 'unsavedHandwritingChanged', present: false });
+  assert.deepEqual(one.bytes, red);
+  await seen(byHand(page).getByRole('img', { name: 'Written by hand, 1' }));
+  // What the device sent back ends that pairing at the review tool.
+  for (let i = 0; i < 50 && pairings.has(first.id); i++) await new Promise((done) => setTimeout(done, 100));
+  assert.equal(pairings.has(first.id), false, 'the pairing is ended');
+  // The human goes on reading, and writes on what they see then, by the
+  // code that is there once the first writing has come.
+  const second = await device(await address(page));
+  assert.equal(second.joined, 204);
+  await accept(page);
+  assert.equal((await second.handed()).type, 'image/png');
+  const blue = await picture('blue');
+  await second.write(new Blob([new Uint8Array(blue)], { type: 'image/jpeg' }));
+  const [, two] = await told(page, 'handwritingAdded', 2);
+  assert.deepEqual(two.bytes, blue);
+  await seen(page.getByRole('button', { name: 'Write by hand (2)' }));
+  // They take the first back.
+  await byHand(page).getByRole('listitem').filter({ has: page.getByRole('img', { name: 'Written by hand, 1' }) }).getByRole('button', { name: 'Remove' }).click();
+  assert.deepEqual(await told(page, 'handwritingRemoved'), [{ signal: 'handwritingRemoved', id: 'w1' }]);
+  await seen(page.getByRole('button', { name: 'Write by hand (1)' }));
+  // What was written on the file as it is now is not marked; what the
+  // application holds from the file as it was before is.
+  await unseen(byHand(page).getByText('file changed since'));
+  await page.evaluate(() => window.viewer.setHandwritings([{ id: 'old', time: '2026-12-01T10:00:00Z', fileHash: 'of the file before', picture: new Blob(['x'], { type: 'image/jpeg' }) }]));
+  await seen(byHand(page).getByRole('listitem').getByText('file changed since'));
+  await shown(page);
+});
+
+test('the human writes by hand only where the application permits it', async (t) => {
+  const page = await show(t, 'notes.txt', 'one\n', { permission: { commenting: true, resolving: true, copying: true, handwriting: false } });
+  await seen(file(page, 'notes.txt').getByText('one', { exact: true }));
+  await unseen(page.getByRole('button', { name: 'Write by hand' }));
+  await page.evaluate(() => window.viewer.setPermission({ commenting: true, resolving: true, copying: true, handwriting: true }));
+  await seen(page.getByRole('button', { name: 'Write by hand' }));
+  await shown(page);
+});
+
+test('the browser complained of nothing but the script and the image it kept a notebook from running and loading', () => {
+  const kept = [
+    "Blocked script execution in 'about:srcdoc' because the document's frame is sandboxed and the 'allow-scripts' permission is not set.",
+    `Loading the image '${origin}/elsewhere/image.png' violates the following Content Security Policy directive: "img-src data:". The action has been blocked.`,
+  ];
+  // Picturing an image file, the library that draws the picture sets a
+  // style on its own copy, which the page's policy reports and which the
+  // picture does not need: once, in the one test that pictures an image.
+  const styled = (c) => c.startsWith("Applying inline style violates the following Content Security Policy directive 'style-src 'self''.");
+  assert.deepEqual(complaints.filter((c) => !kept.includes(c) && !styled(c)), []);
+  assert.equal(complaints.filter(styled).length, 1);
 });

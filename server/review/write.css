@@ -1,0 +1,17 @@
+html, body { margin: 0; height: 100%; background: #e9e9e9; font: 15px system-ui, sans-serif; color: #111; }
+body { display: flex; flex-direction: column; }
+header { flex: none; display: flex; flex-wrap: wrap; gap: .5em; align-items: center; padding: .5em .75em; background: #fafafa; border-bottom: 1px solid #ccc; }
+header #status { flex: 1 1 10em; }
+button { font: inherit; padding: .35em .9em; }
+main { flex: 1 1 auto; overflow: auto; padding: .75em; }
+#sheet { position: relative; margin: 0 auto; background: #fff; box-shadow: 0 0 .5em #0003; -webkit-user-select: none; user-select: none; }
+#sheet img, #sheet canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+#sheet canvas { touch-action: none; }
+#sheet.pen canvas { touch-action: pan-x pan-y pinch-zoom; }
+header #tools { display: flex; gap: .5em; }
+dialog { border: 1px solid #999; border-radius: .5em; padding: 1.2em; max-width: 24em; }
+dialog::backdrop { background: #0006; }
+dialog p { margin: 0 0 1em; }
+dialog div { display: flex; justify-content: flex-end; gap: .75em; }
+#sheet.closed { opacity: .55; }
+#sheet.closed canvas { touch-action: auto; }
