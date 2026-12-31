@@ -12,7 +12,7 @@ import { build } from 'esbuild';
 import { chromium } from 'playwright-core';
 import { createTestHarness } from 'wrangler';
 import { bracket, pdf, webm } from '../../test/files.mjs';
-import { sameAsShown, shownNow } from '../../test/same-as-shown.mjs';
+import { sameAsDrawn, drawnNow } from '../../test/as-drawn.mjs';
 
 const root = new URL('..', import.meta.url);
 // Where the chat keeps the files of a conversation, and gives them to a
@@ -292,7 +292,7 @@ test('the human writes on a model by hand in a chat, and their device is handed 
   // name, as large as the conversation lets them be.
   const send = panel.getByRole('button', { name: 'Send to this device' });
   await send.waitFor();
-  const saw = await shownNow(page, view.locator('.model-view'), model);
+  const saw = await drawnNow(page, view.locator('.model-view'), model);
   await send.click();
   await tablet.getByText('Write on it by hand, then send it.').waitFor();
   // That is what the device has before it.
@@ -300,7 +300,7 @@ test('the human writes on a model by hand in a chat, and their device is handed 
     const picture = await (await fetch(document.querySelector('#sheet img').src)).blob();
     return { type: picture.type, bytes: Array.from(new Uint8Array(await picture.arrayBuffer())) };
   });
-  await sameAsShown(page, new Blob([new Uint8Array(handed.bytes)], { type: handed.type }), saw);
+  await sameAsDrawn(page, new Blob([new Uint8Array(handed.bytes)], { type: handed.type }), saw);
   await tablet.context().close();
   await shown(page);
 });

@@ -1,6 +1,5 @@
 import { element } from '../element.js';
 import { extension } from '../extension.js';
-import { wholeOf } from '../part.js';
 
 export const shows = (name) => extension(name) === '.stl';
 
@@ -40,6 +39,6 @@ export async function render(view) {
     // A place on a model is pointed at by writing on it by hand.
     mark: () => () => {},
     reveal: () => null,
-    toWriteOn: () => wholeOf(drawn.element),
+    toWriteOn: () => drawn.picture(),
   };
 }

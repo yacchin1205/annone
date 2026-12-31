@@ -39,7 +39,7 @@ function drawn(picture, label) {
 // has chosen it among the tools. What was written is the application's,
 // as the comments are: the human's writing and removing are told to it,
 // and what is listed is what it gives.
-export function handwriting({ file, tools, comments, content, part, tool, tell, say }, given, permitted) {
+export function handwriting({ file, tools, comments, part, tool, tell, say }, given, permitted) {
   let handwritings = given;
   let permission = permitted;
   const button = element('button', { type: 'button', class: 'hand', 'aria-pressed': 'false' });
@@ -77,7 +77,6 @@ export function handwriting({ file, tools, comments, content, part, tool, tell, 
   }
   const hands = writing({
     tool,
-    content,
     part,
     say,
     address: coded,
@@ -86,7 +85,7 @@ export function handwriting({ file, tools, comments, content, part, tool, tell, 
       ...text('A device has read the code. If it is yours, show the part of the file to write on and send it.'),
       // The pane stays as it is until the picture is made: what it says
       // next is of another height, and the file beside it would be laid
-      // out anew before it was pictured as the human saw it.
+      // out anew before its part was pictured.
       act('Send to this device', (event) => {
         event.target.disabled = true;
         accepted();

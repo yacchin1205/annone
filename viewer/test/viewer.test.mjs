@@ -9,7 +9,7 @@ import { mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { fileURLToPath } from 'node:url';
 import { bracket, pdf, wav, webm } from '../../test/files.mjs';
-import { sameAsShown, shownNow } from '../../test/same-as-shown.mjs';
+import { sameAsDrawn, drawnNow } from '../../test/as-drawn.mjs';
 import { digest, keyPair, proof, sealing, secret, TO_DEVICE, TO_VIEW } from '../sealing.js';
 
 const root = new URL('..', import.meta.url);
@@ -684,7 +684,7 @@ test('the human gets a short-lived address of the review tool, and the device th
   await line(long, 300).scrollIntoViewIfNeeded();
   await seen(line(long, 300));
   assert.equal(pairings.get(tablet.id).pictures.device, undefined, 'nothing is handed before the human says so');
-  const saw = await shownNow(page, long, long);
+  const saw = await drawnNow(page, long, long);
   await accept(page);
   await seen(byHand(page).getByText('Your device has the part of the file to write on.'));
 
@@ -693,7 +693,7 @@ test('the human gets a short-lived address of the review tool, and the device th
   // scrolled to, and on beyond what the window shows.
   const handed = await tablet.handed();
   assert.equal(handed.type, 'image/png');
-  await sameAsShown(page, handed, saw);
+  await sameAsDrawn(page, handed, saw);
   const [seenAs, drawn] = await page.evaluate(async (bytes) => {
     const picture = await createImageBitmap(new Blob([new Uint8Array(bytes)], { type: 'image/png' }));
     const content = document.querySelector('#place article');
@@ -712,7 +712,7 @@ test('the human gets a short-lived address of the review tool, and the device th
   await shown(page);
 });
 
-test('the device is handed a table a notebook printed as the human sees it, and nothing the table names is loaded for that', async (t) => {
+test('the device is handed a table a notebook printed with the figure beside it, and nothing the table names is loaded for that', async (t) => {
   // A figure the frame shows, and an image it keeps from loading.
   const figure = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><rect width="200" height="100"/></svg>');
   const printed = `<table><tr><td>in a table</td></tr></table><img src="${figure}"><img src="/elsewhere/image.png">`;
@@ -737,17 +737,51 @@ test('the device is handed a table a notebook printed as the human sees it, and 
   await shown(page);
 });
 
-test('the device is handed a Markdown page as the human sees it, a checked box checked', async (t) => {
+test('the device is handed a Markdown page as it is drawn, a checked box checked', async (t) => {
   const page = await show(t, 'report.md', '# Report\n\nA paragraph with *emphasis* and `code`.\n\n- [x] done\n- [ ] not done\n\n| name | value |\n|:-----|------:|\n| a | 1 |\n\n```py\nreturn 1\n```\n');
   const report = file(page, 'report.md');
   await seen(report.getByRole('heading', { name: 'Report' }));
   await page.getByRole('button', { name: 'Write by hand' }).click();
   const tablet = await device(await address(page));
-  const saw = await shownNow(page, report, report);
+  const saw = await drawnNow(page, report, report);
   await accept(page);
-  await sameAsShown(page, await tablet.handed(), saw);
+  await sameAsDrawn(page, await tablet.handed(), saw);
   await shown(page);
 });
+
+for (const [name, content, type, anchor, the, choose] of [
+  ['notes.txt', 'one\ntwo\nthree\nfour\nfive\n', 'text/plain', { lines: [2, 2] }, (page) => file(page, 'notes.txt'), (page) => line(file(page, 'notes.txt'), 4).click()],
+  ['figure.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200"><rect width="400" height="200" fill="#def"/></svg>', 'image/svg+xml', { point: [0.25, 0.5] }, (page) => file(page, 'figure.svg').getByRole('img', { name: 'figure.svg' }), async (page) => {
+    const box = await file(page, 'figure.svg').getByRole('img', { name: 'figure.svg' }).boundingBox();
+    await page.mouse.click(box.x + box.width * 0.75, box.y + box.height / 2);
+  }],
+  ['paper.pdf', pdf('Hello annone'), 'application/pdf', { page: 1, point: [0.25, 0.5] }, (page) => file(page, 'paper.pdf').locator('canvas'), async (page) => {
+    const box = await file(page, 'paper.pdf').locator('canvas').boundingBox();
+    await page.mouse.click(box.x + box.width * 0.75, box.y + box.height / 2);
+  }],
+]) {
+  test(`the device is handed ${name} without what the page shows over it: the mark of a comment, and the place chosen for the next`, async (t) => {
+    // The file with nothing over it, to hold the picture against.
+    const bare = await show(t, name, content, { type });
+    await seen(the(bare));
+    await bare.getByRole('button', { name: 'Write by hand' }).click();
+    await seen(byHand(bare));
+    const drawn = await drawnNow(bare, the(bare), file(bare, name));
+    await shown(bare);
+
+    const page = await show(t, name, content, { type, comments: [comment('c1', anchor, 'on a place')] });
+    await seen(the(page));
+    await page.getByRole('button', { name: 'Write by hand' }).click();
+    const tablet = await device(await address(page));
+    await seen(byHand(page).getByText('A device has read the code.'));
+    await choose(page);
+    const marked = await drawnNow(page, the(page), file(page, name));
+    assert.notDeepEqual(marked.seen, drawn.seen, 'the page shows the mark and the place chosen');
+    await accept(page);
+    await sameAsDrawn(page, await tablet.handed(), drawn);
+    await shown(page);
+  });
+}
 
 // How large a picture is, and the colour at a spot of it.
 const pictured = async (page, picture, x, y) => page.evaluate(async ([bytes, type, px, py]) => {
@@ -764,10 +798,10 @@ test('the device is handed an image whole, though the window cuts it off', async
   await seen(file(page, 'tall.svg').getByRole('img', { name: 'tall.svg' }));
   await page.getByRole('button', { name: 'Write by hand' }).click();
   const tablet = await device(await address(page));
-  const saw = await shownNow(page, file(page, 'tall.svg').getByRole('img', { name: 'tall.svg' }), file(page, 'tall.svg'));
+  const saw = await drawnNow(page, file(page, 'tall.svg').getByRole('img', { name: 'tall.svg' }), file(page, 'tall.svg'));
   await accept(page);
   const picture = await tablet.handed();
-  await sameAsShown(page, picture, saw);
+  await sameAsDrawn(page, picture, saw);
   const handed = await pictured(page, picture, 300, 1550);
   assert.deepEqual([handed.width, handed.height], [600, 1600]);
   assert.deepEqual(handed.colour, [255, 0, 0], 'its foot, which the window does not show');
@@ -783,10 +817,10 @@ test('the device is handed the page of a PDF that the human is at, whole', async
   assert.notDeepEqual([Math.round(width), Math.round(height)], [Math.round(window.width), Math.round(window.height)], 'the page is not as large as the window');
   await page.getByRole('button', { name: 'Write by hand' }).click();
   const tablet = await device(await address(page));
-  const saw = await shownNow(page, drawing, file(page, 'paper.pdf'));
+  const saw = await drawnNow(page, drawing, file(page, 'paper.pdf'));
   await accept(page);
   const picture = await tablet.handed();
-  await sameAsShown(page, picture, saw);
+  await sameAsDrawn(page, picture, saw);
   const handed = await pictured(page, picture, 0, 0);
   assert.ok(Math.abs(handed.width - width) <= 1 && Math.abs(handed.height - height) <= 1, `${handed.width} × ${handed.height}, and the page ${width} × ${height}`);
   await shown(page);
@@ -861,20 +895,20 @@ test('the human sees a model for a 3D printer from any side and in three views, 
   await shown(page);
 });
 
-test('the device is handed the views of a model as they are shown, each named with its axes', async (t) => {
+test('the device is handed the views of a model as they are drawn, each named with its axes', async (t) => {
   const page = await show(t, 'bracket.stl', bracket());
   const model = file(page, 'bracket.stl');
   await page.getByRole('button', { name: 'Three views' }).click();
   await seen(model.getByText('Front: X →, Z ↑', { exact: true }));
   // The place is low, as a chat's is, and the model has given way to it:
-  // the picture is of the model as it is shown there, not as it would be
+  // the picture is of the model as it is drawn there, not as it would be
   // with room to spare.
   await page.evaluate(() => { document.getElementById('place').style.height = '300px'; });
   await page.waitForFunction(() => document.querySelector('#place canvas').clientHeight < 300);
   const shownAs = await page.locator('#place .model-view').boundingBox();
   await page.getByRole('button', { name: 'Write by hand' }).click();
   const tablet = await device(await address(page));
-  const saw = await shownNow(page, page.locator('#place .model-view'), model);
+  const saw = await drawnNow(page, page.locator('#place .model-view'), model);
   await accept(page);
   // The picture is all of what is shown, the model in it as on the page:
   // here its front, in the lower left quarter, with the block at its left.
@@ -903,7 +937,7 @@ test('the device is handed the views of a model as they are shown, each named wi
     return { width: bitmap.width, height: bitmap.height, named, left: upper.filter(([x]) => x < left + (right - left) / 3).length, right: upper.filter(([x]) => x > right - (right - left) / 3).length };
   }, [Array.from(new Uint8Array(await picture.arrayBuffer())), picture.type]);
   assert.ok(Math.abs(drawn.width - shownAs.width) <= 1 && Math.abs(drawn.height - shownAs.height) <= 1, `${drawn.width} × ${drawn.height}, and what is shown ${shownAs.width} × ${shownAs.height}`);
-  await sameAsShown(page, picture, saw);
+  await sameAsDrawn(page, picture, saw);
   assert.ok(drawn.left > 0 && drawn.right === 0, `the front in the picture: ${JSON.stringify(drawn)}`);
   assert.ok(drawn.named > 50, `the front is named in the picture: ${JSON.stringify(drawn)}`);
   await shown(page);

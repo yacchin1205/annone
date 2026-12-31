@@ -178,7 +178,7 @@ viewer.on({
 });
 ```
 
-The part of the file that the device receives depends on the kind of the file, not on the size of the viewer's window:
+The device receives a picture of a part of the file. The picture is of the file alone: the marks of comments and the current selection are not in it. The part depends on the kind of the file, not on the size of the viewer's window:
 
 | Kind | Part |
 |---|---|
@@ -186,7 +186,7 @@ The part of the file that the device receives depends on the kind of the file, n
 | `pdf` | The whole page that the reviewer is at |
 | `media` | The frame that the video is stopped at |
 | `text`, `markdown`, `notebook` | From the top of the window, as wide as the file is shown and as high as a sheet of paper of that width |
-| `model` | What is shown: the model as it is turned, or the three views |
+| `model` | The model as it is turned, or the three views, with the axes and the names of the views |
 
 ### Handwriting
 

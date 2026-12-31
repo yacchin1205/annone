@@ -42,9 +42,10 @@ export class Viewer {
       for (const listener of viewer.#listeners) listener[signal](data);
     };
     // What a file's renderer gives once the file is shown: where a comment
-    // is marked and found, and the part of the file to write on by hand.
+    // is marked and found, and a picture of the part of the file to write
+    // on by hand.
     let shown;
-    viewer.#handwriting = handwriting({ file, tools, comments: beside, content, part: () => shown.toWriteOn(), tool: Viewer.reviewTool, tell, say: (message) => { status.textContent = message; } }, handwritings, permission);
+    viewer.#handwriting = handwriting({ file, tools, comments: beside, part: () => shown.toWriteOn(), tool: Viewer.reviewTool, tell, say: (message) => { status.textContent = message; } }, handwritings, permission);
     viewer.#comments = comments({
       root,
       list,

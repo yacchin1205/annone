@@ -1,6 +1,6 @@
 import { element } from '../element.js';
 import { extension } from '../extension.js';
-import { sheetOf, wholeOf } from '../part.js';
+import { drawing, sheet } from '../picture.js';
 import { mark, pointable, scalable, where as whereOn } from './image.js';
 
 export const shows = (name) => extension(name) === '.pdf';
@@ -156,7 +156,7 @@ export function render(view) {
     },
     reveal: pageOf,
     // The page the human is at; until the PDF is read there is none.
-    toWriteOn: () => (pages.length ? wholeOf(pages[showing(content, pages) - 1]) : sheetOf(content)),
+    toWriteOn: () => (pages.length ? drawing(pages[showing(content, pages) - 1].querySelector('canvas')) : sheet(content, [])),
   };
 }
 

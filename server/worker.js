@@ -111,7 +111,7 @@ async function serve(request, bucket, page, key) {
   return new Response(object.body, { status: 206, headers });
 }
 
-const AFTER = 'The human now reviews it: they point at places in it and write comments. They may also write on it by hand. When they finish the review, a message comes with their comments as YAML, each with its anchor, and with pictures of the file as they saw it with what they wrote on it by hand, or saying that they left none: wait for that message instead of asking what to change, and do not review the file yourself in their place. Show one file at a time: a human reviews one thing at a time, so show another file only after the message that this review is finished.';
+const AFTER = 'The human now reviews it: they point at places in it and write comments. They may also write on it by hand. When they finish the review, a message comes with their comments as YAML, each with its anchor, and with pictures of the part of the file they wrote on, with what they wrote on it by hand, or saying that they left none: wait for that message instead of asking what to change, and do not review the file yourself in their place. Show one file at a time: a human reviews one thing at a time, so show another file only after the message that this review is finished.';
 
 function shown(origin, name, { key, kind }) {
   return {

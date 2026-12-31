@@ -1,8 +1,8 @@
 import markdownit from 'markdown-it';
 import { element } from '../element.js';
 import { extension } from '../extension.js';
-import { sheetOf } from '../part.js';
-import { copier, copyFile, lined, linesOf, selecting, where } from './text.js';
+import { sheet } from '../picture.js';
+import { copier, copyFile, lined, linesOf, MARKS, selecting, where } from './text.js';
 
 export { where };
 
@@ -279,6 +279,6 @@ export async function render(view) {
     // The source is hidden while the page is shown: the block is what is
     // seen then.
     reveal: (anchor) => (written.hidden ? page.reveal(anchor.lines) : text.reveal(anchor.lines)),
-    toWriteOn: () => sheetOf(view.content),
+    toWriteOn: () => sheet(view.content, MARKS),
   };
 }

@@ -1,6 +1,6 @@
 import { element } from '../element.js';
 import { extension } from '../extension.js';
-import { wholeOf } from '../part.js';
+import { drawing } from '../picture.js';
 
 const TYPES = new Map([['.png', 'image/png'], ['.jpg', 'image/jpeg'], ['.jpeg', 'image/jpeg'], ['.gif', 'image/gif'], ['.webp', 'image/webp'], ['.svg', 'image/svg+xml'], ['.bmp', 'image/bmp'], ['.avif', 'image/avif']]);
 
@@ -146,6 +146,6 @@ export function render(view) {
   return {
     mark: (anchor, resolved) => mark(canvas, anchor, resolved),
     reveal: () => canvas,
-    toWriteOn: () => wholeOf(canvas),
+    toWriteOn: () => drawing(image),
   };
 }

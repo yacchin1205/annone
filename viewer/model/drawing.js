@@ -128,6 +128,25 @@ export function draw(bytes) {
 
   return {
     element: view,
+    // The model as it is drawn now, with the names written on it: a
+    // picture of the drawing alone would not say which way the axes run.
+    picture() {
+      render();
+      const made = Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height });
+      const c = made.getContext('2d');
+      c.drawImage(canvas, 0, 0);
+      const origin = view.getBoundingClientRect();
+      c.scale(canvas.width / origin.width, canvas.height / origin.height);
+      for (const name of labels.children) {
+        const at = name.getBoundingClientRect();
+        const style = getComputedStyle(name);
+        c.font = style.font;
+        c.fillStyle = style.color;
+        const { fontBoundingBoxAscent: ascent, fontBoundingBoxDescent: descent } = c.measureText(name.textContent);
+        c.fillText(name.textContent, at.left - origin.left, at.top - origin.top + (at.height - ascent - descent) / 2 + ascent);
+      }
+      return made;
+    },
     show(which) {
       shown = which;
       controls.enabled = which === 'free';
