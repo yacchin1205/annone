@@ -7,15 +7,15 @@ const ADDRESS_MS = 10000;
 const ASK_MS = 2000;
 
 // writing lets the human write by hand on the file, on a device of theirs
-// suited to it: it hands a picture of the file as they see it to the
-// review tool the application names, sealed for the device that joins by
-// the address, and says the address with how long it is shown, that a
-// device joined, which it waits for the human to accept, when the device
-// has the file to write on, whether it has it and has not sent it back,
-// and what comes back. A pairing is for one device to write once, on the
-// part of the file that was seen when the human accepted it: what the
-// device sends back ends it.
-export function writing({ tool, content, address, joined, handed, out, written, say }) {
+// suited to it: it hands a picture of the part of the file to write on,
+// as they see the file, to the review tool the application names, sealed
+// for the device that joins by the address, and says the address with how
+// long it is shown, that a device joined, which it waits for the human to
+// accept, when the device has the part to write on, whether it has it and
+// has not sent it back, and what comes back. A pairing is for one device
+// to write once, on the part there was to write on when the human
+// accepted it: what the device sends back ends it.
+export function writing({ tool, content, part, address, joined, handed, out, written, say }) {
   let pairing = null;
 
   const JOINED = 409;
@@ -58,7 +58,7 @@ export function writing({ tool, content, address, joined, handed, out, written, 
     // theirs. It is handed the file as they see it then.
     await joined();
     if (!mine.live) return;
-    const shown = await picture(content);
+    const shown = await picture(content, part());
     await ask(mine.holds, 'PUT', `${mine.id}/pictures/${TO_DEVICE}`, await seals.seal(TO_DEVICE, shown));
     mine.out = true;
     out(true);

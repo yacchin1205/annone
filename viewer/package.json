@@ -25,6 +25,7 @@
     "sealing.js",
     "fitting.js",
     "picture.js",
+    "part.js",
     "writing.js",
     "handwriting.js",
     "element.js",

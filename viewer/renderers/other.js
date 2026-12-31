@@ -1,4 +1,5 @@
 import { element } from '../element.js';
+import { sheetOf } from '../part.js';
 
 export const hint = () => 'Comment on the file as a whole.';
 
@@ -12,5 +13,6 @@ export function render(view) {
   return {
     mark: () => () => {},
     reveal: () => null,
+    toWriteOn: () => sheetOf(view.content),
   };
 }

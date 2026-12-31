@@ -652,7 +652,7 @@ const accept = (page) => byHand(page).getByRole('button', { name: 'Send to this 
 // beside it.
 const address = (page) => byHand(page).getByRole('link', { name: 'Or open the page to write on in this browser' }).getAttribute('href');
 
-test('the human gets a short-lived address of the review tool, and the device that joins by it is handed the file as they see it', async (t) => {
+test('the human gets a short-lived address of the review tool, and the device that joins by it is handed a sheet of the text from where they are', async (t) => {
   const page = await show(t, 'long.txt', Array.from({ length: 400 }, (_, i) => `line ${i + 1}`).join('\n') + '\n');
   const long = file(page, 'long.txt');
   await page.getByRole('button', { name: 'Write by hand' }).click();
@@ -681,10 +681,11 @@ test('the human gets a short-lived address of the review tool, and the device th
   await seen(line(long, 300));
   assert.equal(pairings.get(tablet.id).pictures.device, undefined, 'nothing is handed before the human says so');
   await accept(page);
-  await seen(byHand(page).getByText('Your device has the part of the file that was shown here.'));
+  await seen(byHand(page).getByText('Your device has the part of the file to write on.'));
 
-  // What the device is handed is a picture of what is in the window, at
-  // the size it is seen: here, the lines the human scrolled to.
+  // What the device is handed is a picture of the file from where the
+  // window begins, a sheet's worth of it: here from the lines the human
+  // scrolled to, and on beyond what the window shows.
   const handed = await tablet.handed();
   assert.equal(handed.type, 'image/png');
   const [seenAs, drawn] = await page.evaluate(async (bytes) => {
@@ -696,9 +697,11 @@ test('the human gets a short-lived address of the review tool, and the device th
     const pixels = c.getImageData(0, 0, picture.width, picture.height).data;
     let dark = 0;
     for (let i = 0; i < pixels.length; i += 4) if (pixels[i] < 128) dark += 1;
-    return [[picture.width, picture.height, content.clientWidth * devicePixelRatio, content.clientHeight * devicePixelRatio], dark];
+    return [[picture.width, picture.height, content.clientWidth, content.clientHeight], dark];
   }, Array.from(new Uint8Array(await handed.arrayBuffer())));
-  assert.deepEqual(seenAs.slice(0, 2), seenAs.slice(2), 'the picture is as large as the window');
+  const [wide, high, across, down] = seenAs;
+  assert.equal(wide, across, 'as wide as the text is shown');
+  assert.ok(Math.abs(high - across * Math.SQRT2) <= 1 && high > down, `as high as a sheet that wide, which is more than the window shows: ${high}, and the window ${down}`);
   assert.ok(drawn > 500, `the picture shows the text: ${drawn} dark pixels`);
   await shown(page);
 });
@@ -725,6 +728,43 @@ test('the device is handed a table a notebook printed as the human sees it, and 
   }, Array.from(new Uint8Array(await handed.arrayBuffer())));
   assert.ok(dark > 200 * 100 * 0.8, `the picture shows the figure beside the table: ${dark} black pixels`);
   assert.deepEqual(asked, []);
+  await shown(page);
+});
+
+// How large a picture is, and the colour at a spot of it.
+const pictured = async (page, picture, x, y) => page.evaluate(async ([bytes, type, px, py]) => {
+  const bitmap = await createImageBitmap(new Blob([new Uint8Array(bytes)], { type }));
+  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+  const c = canvas.getContext('2d');
+  c.drawImage(bitmap, 0, 0);
+  return { width: bitmap.width, height: bitmap.height, colour: Array.from(c.getImageData(px, py, 1, 1).data.slice(0, 3)) };
+}, [Array.from(new Uint8Array(await picture.arrayBuffer())), picture.type, x, y]);
+
+test('the device is handed an image whole, though the window cuts it off', async (t) => {
+  // Higher than the window, with its foot in red.
+  const page = await show(t, 'tall.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="1600"><rect width="600" height="1600" fill="#def"/><rect y="1500" width="600" height="100" fill="#f00"/></svg>', { type: 'image/svg+xml' });
+  await seen(file(page, 'tall.svg').getByRole('img', { name: 'tall.svg' }));
+  await page.getByRole('button', { name: 'Write by hand' }).click();
+  const tablet = await device(await address(page));
+  await accept(page);
+  const handed = await pictured(page, await tablet.handed(), 300, 1550);
+  assert.deepEqual([handed.width, handed.height], [600, 1600]);
+  assert.deepEqual(handed.colour, [255, 0, 0], 'its foot, which the window does not show');
+  await shown(page);
+});
+
+test('the device is handed the page of a PDF that the human is at, whole', async (t) => {
+  const page = await show(t, 'paper.pdf', pdf('Hello annone'), { type: 'application/pdf' });
+  const drawing = file(page, 'paper.pdf').locator('canvas');
+  await seen(drawing);
+  const { width, height } = await drawing.boundingBox();
+  const window = await file(page, 'paper.pdf').boundingBox();
+  assert.notDeepEqual([Math.round(width), Math.round(height)], [Math.round(window.width), Math.round(window.height)], 'the page is not as large as the window');
+  await page.getByRole('button', { name: 'Write by hand' }).click();
+  const tablet = await device(await address(page));
+  await accept(page);
+  const handed = await pictured(page, await tablet.handed(), 0, 0);
+  assert.ok(Math.abs(handed.width - width) <= 1 && Math.abs(handed.height - height) <= 1, `${handed.width} × ${handed.height}, and the page ${width} × ${height}`);
   await shown(page);
 });
 
@@ -827,10 +867,11 @@ test('the browser complained of nothing but the script and the image it kept a n
     "Blocked script execution in 'about:srcdoc' because the document's frame is sandboxed and the 'allow-scripts' permission is not set.",
     `Loading the image '${origin}/elsewhere/image.png' violates the following Content Security Policy directive: "img-src data:". The action has been blocked.`,
   ];
-  // Picturing an image file, the library that draws the picture sets a
-  // style on its own copy, which the page's policy reports and which the
-  // picture does not need: once, in the one test that pictures an image.
+  // Picturing an image or the page of a PDF, the library that draws the
+  // picture sets a style on its own copy, which the page's policy reports
+  // and which the picture does not need: once in each of the three tests
+  // that picture one.
   const styled = (c) => c.startsWith("Applying inline style violates the following Content Security Policy directive 'style-src 'self''.");
   assert.deepEqual(complaints.filter((c) => !kept.includes(c) && !styled(c)), []);
-  assert.equal(complaints.filter(styled).length, 1);
+  assert.equal(complaints.filter(styled).length, 3);
 });

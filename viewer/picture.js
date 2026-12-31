@@ -1,10 +1,10 @@
 import { toCanvas } from 'html-to-image';
 import { fitted } from './fitting.js';
 
-// The file is pictured as the human sees it: the part of it that is in
-// the window, where it is there. What is drawn is a copy of that part
-// alone, since a file may be a hundred times as long as what is seen of
-// it, and copying all of it to draw a screenful takes as long.
+// A part of the file is pictured as the human sees the file: a box in the
+// window's coordinates, which may reach beyond the window. What is drawn
+// is a copy of that part alone, since a file may be a hundred times as
+// long as the part, and copying all of it to draw the part takes as long.
 
 const blank = 'height: 0; min-height: 0; margin: 0; padding: 0; border: 0; overflow: hidden;';
 
@@ -13,12 +13,11 @@ const MISSING_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="
 const MISSING = new Blob([MISSING_SVG], { type: 'image/svg+xml' });
 const MISSING_URL = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(MISSING_SVG);
 
-export async function picture(content) {
-  const box = content.getBoundingClientRect();
-  const top = box.top + content.clientTop;
-  const bottom = top + content.clientHeight;
+export async function picture(content, part) {
+  const { top } = part;
+  const bottom = top + part.height;
   // What is laid out in a line stays with its line; of what is stacked,
-  // only what reaches into the window is copied.
+  // only what reaches into the part is copied.
   const seen = (el) => {
     const at = el.getBoundingClientRect();
     return (at.bottom > top && at.top < bottom) || getComputedStyle(el).display.startsWith('inline');
@@ -61,14 +60,19 @@ export async function picture(content) {
     return made;
   };
   const replica = copy(content);
-  // It is laid out beside the page, out of sight, to be measured.
-  replica.style.cssText = `position: fixed; left: -100000px; top: 0; box-sizing: border-box; flex: none; overflow: hidden; width: ${content.clientWidth}px; height: ${content.clientHeight}px; max-width: none; max-height: none; min-height: 0;`;
-  content.after(replica);
+  // It is laid out as wide as the file is, beside the page and out of
+  // sight, to be measured, behind a frame that cuts the part out of it.
+  const across = part.left - (content.getBoundingClientRect().left + content.clientLeft - content.scrollLeft);
+  replica.style.cssText = `box-sizing: border-box; flex: none; overflow: visible; width: ${content.clientWidth}px; height: auto; max-width: none; max-height: none; min-height: 0; margin-left: ${-across}px;`;
+  const frame = document.createElement('div');
+  frame.style.cssText = `position: fixed; left: -100000px; top: 0; overflow: hidden; width: ${part.width}px; height: ${part.height}px;`;
+  frame.append(replica);
+  content.after(frame);
   try {
     const origin = replica.getBoundingClientRect().top + replica.clientTop;
     for (const { spacer, original, kept } of blanks) {
       const off = (original.getBoundingClientRect().top - top) - (kept.getBoundingClientRect().top - origin);
-      // What the window cuts off at its top stands above it.
+      // What the part cuts off at its top stands above it.
       if (off < 0) spacer.style.marginTop = off + 'px';
       else spacer.style.height = off + 'px';
     }
@@ -81,9 +85,9 @@ export async function picture(content) {
     // itself shows are read: what a frame holds names what the frame kept
     // from loading, and the picture is not to load it in the frame's stead.
     const shown = new Set(images.map((image) => image.currentSrc));
-    return await fitted(await toCanvas(replica, {
-      width: content.clientWidth,
-      height: content.clientHeight,
+    return await fitted(await toCanvas(frame, {
+      width: part.width,
+      height: part.height,
       pixelRatio: window.devicePixelRatio,
       backgroundColor: '#fff',
       style: { position: 'static', left: '0' },
@@ -92,6 +96,6 @@ export async function picture(content) {
       imagePlaceholder: MISSING_URL,
     }), true);
   } finally {
-    replica.remove();
+    frame.remove();
   }
 }

@@ -34,7 +34,7 @@ The `annone` library published on npm runs inside the application that embeds it
 
 This applies in a chat application and in any other application that uses the annone viewer with `annone.opeco.link` for writing by hand.
 
-- **Information:** When you choose to write on the file by hand: a picture of the part of the file that you see in the viewer, and that picture with what you wrote on it. For pairing the viewer with your other device: the device's public key, and digests of the secrets by which annone tells the two from anyone else.
+- **Information:** When you choose to write on the file by hand: a picture of a part of the file as the viewer shows it, and that picture with what you wrote on it. The part is the whole image, the page of a PDF that you are at, the frame a video is stopped at, or about a page of a text or a notebook from where the viewer shows it, which can be more than fits in the viewer's window. For pairing the viewer with your other device: the device's public key, and digests of the secrets by which annone tells the two from anyone else.
 - **Purpose:** Passing the picture from the viewer to your other device and back.
 - **Handling:** The viewer shows a QR code that your other device reads. The picture is sent only after you confirm in the viewer that the device that read the code is yours. The pictures are encrypted in the viewer and on your other device before they are sent. annone stores only the encrypted form and holds no key to it. The keys exist only in the two pages while they are open. One picture passes each way. What the application does with the returned picture is up to the application: in a chat application, the viewer holds it until you finish the review and then posts it into the conversation with the review.
 

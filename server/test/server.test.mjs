@@ -190,7 +190,7 @@ test('the human writes on the file by hand, on a device of theirs suited to it, 
   await tablet.getByText('Joined. Now choose “Send to this device” in the review.').waitFor();
   await panel.getByRole('button', { name: 'Send to this device' }).click();
   await tablet.getByText('Write on it by hand, then send it.').waitFor();
-  await panel.getByText('Your device has the part of the file that was shown here.').waitFor();
+  await panel.getByText('Your device has the part of the file to write on.').waitFor();
   // The human writes: a stroke across the file as it is seen.
   const sheet = await tablet.locator('#sheet').boundingBox();
   await tablet.mouse.move(sheet.x + 60, sheet.y + 60);
@@ -259,7 +259,7 @@ test('the human leaves writing by hand while their device writes, and the writin
   await tablet.getByText('Joined. Now choose “Send to this device” in the review.').waitFor();
   await panel.getByRole('button', { name: 'Send to this device' }).click();
   await tablet.getByText('Write on it by hand, then send it.').waitFor();
-  await panel.getByText('Your device has the part of the file that was shown here.').waitFor();
+  await panel.getByText('Your device has the part of the file to write on.').waitFor();
   // What the device has written would be lost: the human is asked, keeps
   // it, and then ends it after all.
   // The review is not finished over what the device has not sent back.
@@ -267,7 +267,7 @@ test('the human leaves writing by hand while their device writes, and the writin
   await view.getByRole('button', { name: 'Write by hand' }).click();
   await panel.getByText('Leaving writing by hand ends it there, and what is written there is lost.').waitFor();
   await panel.getByRole('button', { name: 'Cancel' }).click();
-  await panel.getByText('Your device has the part of the file that was shown here.').waitFor();
+  await panel.getByText('Your device has the part of the file to write on.').waitFor();
   await view.getByRole('button', { name: 'Write by hand' }).click();
   await panel.getByRole('button', { name: 'End writing by hand' }).click();
   await view.getByRole('complementary', { name: 'Comments' }).waitFor();

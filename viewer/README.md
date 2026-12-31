@@ -139,7 +139,7 @@ The viewer loads `build/pdf.min.mjs` and `build/pdf.worker.min.mjs` from that UR
 
 ## Writing by hand
 
-With the `handwriting` permission, the toolbar has a button for writing on the file by hand. The viewer shows a QR code that the reviewer reads with another device, which opens a page of the review tool. Once the reviewer confirms in the viewer that the device is theirs, the device receives a picture of the part of the file that is shown in the viewer. The reviewer writes on the picture and sends it, and the viewer passes it to the application as `handwritingAdded`.
+With the `handwriting` permission, the toolbar has a button for writing on the file by hand. The viewer shows a QR code that the reviewer reads with another device, which opens a page of the review tool. Once the reviewer confirms in the viewer that the device is theirs, the device receives a picture of a part of the file, as the viewer shows it. The reviewer writes on the picture and sends it, and the viewer passes it to the application as `handwritingAdded`.
 
 ```js
 Viewer.reviewTool = 'https://annone.opeco.link/';
@@ -157,6 +157,15 @@ viewer.on({
   unsavedHandwritingChanged: ({ present }) => {},
 });
 ```
+
+The part of the file that the device receives depends on the kind of the file, not on the size of the viewer's window:
+
+| Kind | Part |
+|---|---|
+| `image` | The whole image |
+| `pdf` | The whole page that the reviewer is at |
+| `media` | The frame that the video is stopped at |
+| `text`, `markdown`, `notebook` | From the top of the window, as wide as the file is shown and as high as a sheet of paper of that width |
 
 ### Handwriting
 

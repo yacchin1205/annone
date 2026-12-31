@@ -39,7 +39,7 @@ function drawn(picture, label) {
 // has chosen it among the tools. What was written is the application's,
 // as the comments are: the human's writing and removing are told to it,
 // and what is listed is what it gives.
-export function handwriting({ file, tools, comments, content, tool, tell, say }, given, permitted) {
+export function handwriting({ file, tools, comments, content, part, tool, tell, say }, given, permitted) {
   let handwritings = given;
   let permission = permitted;
   const button = element('button', { type: 'button', class: 'hand', 'aria-pressed': 'false' });
@@ -78,6 +78,7 @@ export function handwriting({ file, tools, comments, content, tool, tell, say },
   const hands = writing({
     tool,
     content,
+    part,
     say,
     address: coded,
     // Cancelling makes a new code: the device that read this one is left.
@@ -90,7 +91,7 @@ export function handwriting({ file, tools, comments, content, tool, tell, say },
       act('Cancel', () => hands.start()),
     )),
     out: (present) => tell('unsavedHandwritingChanged', { present }),
-    handed: () => joins(...text('Your device has the part of the file that was shown here. Write on it by hand and send it: it comes back here.')),
+    handed: () => joins(...text('Your device has the part of the file to write on. Write on it by hand and send it: it comes back here.')),
     // What was written is here, and the next code with it: the human
     // writes on another part by reading that.
     written: (picture) => {

@@ -33,7 +33,10 @@ export class Viewer {
     const tell = (signal, data) => {
       for (const listener of viewer.#listeners) listener[signal](data);
     };
-    viewer.#handwriting = handwriting({ file, tools, comments: beside, content, tool: Viewer.reviewTool, tell, say: (message) => { status.textContent = message; } }, handwritings, permission);
+    // What a file's renderer gives once the file is shown: where a comment
+    // is marked and found, and the part of the file to write on by hand.
+    let shown;
+    viewer.#handwriting = handwriting({ file, tools, comments: beside, content, part: () => shown.toWriteOn(), tool: Viewer.reviewTool, tell, say: (message) => { status.textContent = message; } }, handwritings, permission);
     viewer.#comments = comments({
       root,
       list,
@@ -46,7 +49,7 @@ export class Viewer {
     // in its place; a file that cannot be shown leaves nothing there.
     place.append(root);
     try {
-      viewer.#comments.start(await renderer.render({
+      shown = await renderer.render({
         root,
         content,
         tools,
@@ -56,7 +59,8 @@ export class Viewer {
         pdfjs: Viewer.pdfjs,
         cleanup: (undo) => viewer.#cleanups.push(undo),
         ...viewer.#comments.pointing,
-      }));
+      });
+      viewer.#comments.start(shown);
     } catch (err) {
       viewer.destroy();
       throw err;
