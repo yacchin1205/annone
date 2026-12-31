@@ -84,8 +84,11 @@ export function handwriting({ file, tools, comments, content, part, tool, tell, 
     // Cancelling makes a new code: the device that read this one is left.
     joined: () => new Promise((accepted) => joins(
       ...text('A device has read the code. If it is yours, show the part of the file to write on and send it.'),
-      act('Send to this device', () => {
-        joins(...text('Sending…'));
+      // The pane stays as it is until the picture is made: what it says
+      // next is of another height, and the file beside it would be laid
+      // out anew before it was pictured as the human saw it.
+      act('Send to this device', (event) => {
+        event.target.disabled = true;
         accepted();
       }),
       act('Cancel', () => hands.start()),

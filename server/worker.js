@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { Viewer } from 'annone';
 import { version } from './package.json';
+import { SERVER } from './address.js';
 import { review, SEALED, SEALED_MS } from './review/relay.js';
 import { DOWNLOAD, servedAs } from './served.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
@@ -17,7 +18,7 @@ const UI = 'ui://annone/viewer-2.html';
 // The kinds of file the Server takes. One the Viewer would only take a
 // comment on as a whole is refused: in a chat the human would have nothing
 // before them to review.
-const TAKEN = ['text', 'markdown', 'image', 'pdf', 'media', 'notebook'];
+const TAKEN = ['text', 'markdown', 'image', 'pdf', 'media', 'notebook', 'model'];
 
 const MAX_BYTES = 100 * 1024 * 1024;
 const KEPT_MS = 60 * 60 * 1000;
@@ -130,7 +131,7 @@ function newServer(origin, env) {
   // The viewer loads the file and PDF.js from this server, and nothing
   // from anywhere else.
   const csp = { connectDomains: [origin], resourceDomains: [origin] };
-  const page = (uri) => ({ contents: [{ uri, mimeType: RESOURCE_MIME_TYPE, text: viewer, _meta: { ui: { csp } } }] });
+  const page = (uri) => ({ contents: [{ uri, mimeType: RESOURCE_MIME_TYPE, text: viewer.replaceAll(SERVER, origin), _meta: { ui: { csp } } }] });
   registerAppResource(server, 'annone-viewer', UI, {}, async () => page(UI));
   // A chat that knows the page by an earlier name, from when it last read
   // the tools, asks for it under that name: it gets the page there is now,
@@ -138,7 +139,7 @@ function newServer(origin, env) {
   server.registerResource('annone-viewer-earlier', new ResourceTemplate('ui://annone/{page}', { list: undefined }), { mimeType: RESOURCE_MIME_TYPE }, async (uri) => page(uri.href));
   registerAppTool(server, 'show_file_for_review', {
     title: 'Show a file for review',
-    description: `Shows a file to the human for their review in the annone viewer, where they point at places in it and comment. It shows a text, a Markdown file, an image, a PDF, a video or a sound, and a Jupyter notebook, which it tells by the file's name. Use it for a file made or uploaded in this conversation that the human is to look over. ${AFTER} ${ANCHOR}`,
+    description: `Shows a file to the human for their review in the annone viewer, where they point at places in it and comment. It shows a text, a Markdown file, an image, a PDF, a video or a sound, a Jupyter notebook, and a 3D model in an STL file, which it tells by the file's name. Use it for a file made or uploaded in this conversation that the human is to look over. ${AFTER} ${ANCHOR}`,
     inputSchema: {
       file: z.object({
         download_url: z.string(),

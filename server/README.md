@@ -23,7 +23,7 @@ The server provides one tool, `show_file_for_review`. The agent calls it with a 
 
 ### Files
 
-- Text, Markdown, images, PDF, video, audio and Jupyter notebooks. The kind is determined from the file name.
+- Text, Markdown, images, PDF, video, audio, Jupyter notebooks and 3D models (STL). The kind is determined from the file name.
 - Up to 100 MB.
 - The chat application gives the file to the Server as an `https` URL. The Server downloads it and serves it to the viewer for one hour.
 

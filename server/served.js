@@ -12,7 +12,7 @@ const TYPES = new Map([
 ]);
 
 export function servedAs(name, kind) {
-  if (kind === 'pdf') return DOWNLOAD;
+  if (kind === 'pdf' || kind === 'model') return DOWNLOAD;
   if (kind !== 'image' && kind !== 'media') return 'text/plain; charset=utf-8';
   const type = TYPES.get(name.slice(name.lastIndexOf('.')).toLowerCase());
   if (type === undefined) throw new Error(`annone has no type to serve ${name} under`);

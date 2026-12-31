@@ -4,6 +4,8 @@ A file viewer where a person can point at a place in a file and leave a comment 
 
 Describing in words where something is wrong in a file is tedious. With annone, the reviewer points at it instead: lines of a text file, a block of a Markdown page, a point or a region of an image or a PDF page, a moment in a video or an audio file, a line of a notebook cell or of its output. The application receives each comment together with its location, as data.
 
+A 3D model in an STL file is shown from any side and in three views, for checking it before it is printed.
+
 The reviewer can also write on the file by hand, on a tablet with a pen for example: see [Writing by hand](#writing-by-hand).
 
 annone is a browser library. It does not store anything: the file, the comments and the handwriting belong to the application, which also decides what the reviewer is allowed to do.
@@ -66,7 +68,7 @@ The complete interface is specified as a UML class diagram in [`docs/model/viewe
 | | |
 |---|---|
 | `Viewer.show(place, file, comments, permission, links, handwritings)` | Renders a file into the element `place`. Returns a promise that resolves to a viewer. |
-| `Viewer.kindOf(name)` | Returns the kind of a file based on its name: `text`, `markdown`, `image`, `pdf`, `media`, `notebook`, or `other`. A file of kind `other` is not rendered and can only be commented on as a whole. |
+| `Viewer.kindOf(name)` | Returns the kind of a file based on its name: `text`, `markdown`, `image`, `pdf`, `media`, `notebook`, `model`, or `other`. A file of kind `other` is not rendered and can only be commented on as a whole. |
 | `Viewer.pdfjs` | The URL where the application serves PDF.js. See [PDF.js](#pdfjs). |
 | `Viewer.reviewTool` | The URL of the review tool. See [Writing by hand](#writing-by-hand). |
 | `viewer.setComments(comments)` | Replaces the list of comments. |
@@ -105,6 +107,7 @@ The location of a comment. Its shape depends on the kind of the file:
 | `pdf` | `{ page, point }` or `{ page, rect, quote }`. `page` is 1-based. `quote` is the text inside the region, if any. |
 | `media` | `{ time }`, in seconds |
 | `notebook` | `{ cell, part: 'source', lines }` or `{ cell, part: 'output', output, lines }`. `cell` and `output` are 1-based. `lines` is present for an output only when the output is text. |
+| `model` | `{}`. A place on a model is pointed at by writing on it by hand. |
 | `other` | `{}` |
 
 ### Listener
@@ -138,6 +141,20 @@ Viewer.pdfjs = '/pdfjs/';
 
 The viewer loads `build/pdf.min.mjs` and `build/pdf.worker.min.mjs` from that URL, and the contents of `cmaps/`, `standard_fonts/` and `wasm/`, laid out as in `node_modules/pdfjs-dist`.
 
+## 3D models
+
+An STL file (`.stl`, binary or ASCII) is shown as a 3D model, for checking a part before it is printed:
+
+- **Any side**: the reviewer turns the model by dragging. The X, Y and Z axes are drawn beside it.
+- **Three views**: the top, the front and the right side, laid out in third-angle projection and to one scale. Each view is labelled with its name and the directions of its axes, such as `Front: X →, Z ↑`. Z is up.
+
+The reviewer writes on what is shown by hand: see [Writing by hand](#writing-by-hand). The picture the application receives includes the axes and the labels of the views, so that whoever reads it can tell which way the model is seen.
+
+The model is drawn with [three.js](https://threejs.org/). That part of the viewer is about as large as the rest of it, and the viewer loads it only when it shows a model:
+
+- With a bundler, the bundler splits it off. The application does nothing.
+- Without a bundler, it is `dist/model.js`, which `dist/annone.js` loads from beside itself. The application serves the two files at the same path.
+
 ## Writing by hand
 
 With the `handwriting` permission, the toolbar has a button for writing on the file by hand. The viewer shows a QR code that the reviewer reads with another device, which opens a page of the review tool. Once the reviewer confirms in the viewer that the device is theirs, the device receives a picture of a part of the file, as the viewer shows it. The reviewer writes on the picture and sends it, and the viewer passes it to the application as `handwritingAdded`.
@@ -167,6 +184,7 @@ The part of the file that the device receives depends on the kind of the file, n
 | `pdf` | The whole page that the reviewer is at |
 | `media` | The frame that the video is stopped at |
 | `text`, `markdown`, `notebook` | From the top of the window, as wide as the file is shown and as high as a sheet of paper of that width |
+| `model` | What is shown: the model as it is turned, or the three views |
 
 ### Handwriting
 

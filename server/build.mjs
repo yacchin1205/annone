@@ -7,11 +7,19 @@ import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } f
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SERVER } from './address.js';
 
 rmSync('dist', { recursive: true, force: true });
 mkdirSync('dist/assets/pdfjs/build', { recursive: true });
 
-const script = (await build({ entryPoints: ['app/app.js'], bundle: true, format: 'iife', minify: true, write: false })).outputFiles[0].text;
+// The Viewer names its part that draws a 3D model beside itself, and in
+// this page the Viewer is in the page: beside it is nowhere. So the page
+// names that part where the Server gives it out.
+const atServer = {
+  name: 'the-model-at-the-server',
+  setup: (to) => to.onResolve({ filter: /\/model\/drawing\.js$/ }, () => ({ path: SERVER + '/model.js', external: true })),
+};
+const script = (await build({ entryPoints: ['app/app.js'], bundle: true, format: 'iife', minify: true, write: false, plugins: [atServer] })).outputFiles[0].text;
 const style = readFileSync(fileURLToPath(import.meta.resolve('annone/viewer.css')), 'utf8') + readFileSync('app/app.css', 'utf8');
 writeFileSync('dist/app.html', `<!doctype html>
 <html>
@@ -40,7 +48,8 @@ for (const file of readdirSync(pdfjs + 'wasm')) {
 cpSync(pdfjs + 'LICENSE', 'dist/assets/pdfjs/LICENSE');
 // The page is in a frame of another origin, which a script is loaded
 // into only when the server says any origin may.
-writeFileSync('dist/assets/_headers', '/pdfjs/*\n  Access-Control-Allow-Origin: *\n  X-Content-Type-Options: nosniff\n');
+cpSync(dirname(createRequire(import.meta.resolve('annone')).resolve('annone/dist/model.js')) + '/model.js', 'dist/assets/model.js');
+writeFileSync('dist/assets/_headers', ['/pdfjs/*', '/model.js'].map((path) => `${path}\n  Access-Control-Allow-Origin: *\n  X-Content-Type-Options: nosniff\n`).join(''));
 
 // The page a human writes by hand on, which a device opens by itself.
 const write = (await build({ entryPoints: ['review/write.js'], bundle: true, format: 'esm', minify: true, write: false })).outputFiles[0].text;

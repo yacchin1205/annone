@@ -27,12 +27,19 @@ export async function picture(content, part) {
   const blanks = [];
   const copy = (original) => {
     let made = original.cloneNode(false);
-    if (original instanceof HTMLCanvasElement) {
+    // What is drawn, on a canvas or as a video's frame, is copied as it is
+    // drawn and at the size it is shown: the copy is laid out with room to
+    // spare, where a drawing that fills its place would be another size.
+    if (original instanceof HTMLCanvasElement || original instanceof HTMLVideoElement) {
+      const [width, height] = original instanceof HTMLVideoElement ? [original.videoWidth, original.videoHeight] : [original.width, original.height];
+      made = Object.assign(document.createElement('canvas'), { width, height, className: original.className });
+      made.style.width = `${original.clientWidth}px`;
+      made.style.height = `${original.clientHeight}px`;
       made.getContext('2d').drawImage(original, 0, 0);
-    } else if (original instanceof HTMLVideoElement) {
-      made = Object.assign(document.createElement('canvas'), { width: original.videoWidth, height: original.videoHeight, className: original.className });
-      made.style.cssText = `width: ${original.clientWidth}px; height: ${original.clientHeight}px;`;
-      made.getContext('2d').drawImage(original, 0, 0);
+    } else if (original instanceof HTMLInputElement) {
+      // Whether a box is checked is not written in the element, and what
+      // draws the picture goes by what is written.
+      made.toggleAttribute('checked', original.checked);
     }
     let left = original === content;
     for (const child of original.childNodes) {

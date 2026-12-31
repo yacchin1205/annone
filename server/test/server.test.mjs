@@ -11,7 +11,8 @@ import { mkdirSync, renameSync } from 'node:fs';
 import { build } from 'esbuild';
 import { chromium } from 'playwright-core';
 import { createTestHarness } from 'wrangler';
-import { pdf, webm } from '../../test/files.mjs';
+import { bracket, pdf, webm } from '../../test/files.mjs';
+import { sameAsShown, shownNow } from '../../test/same-as-shown.mjs';
 
 const root = new URL('..', import.meta.url);
 // Where the chat keeps the files of a conversation, and gives them to a
@@ -278,6 +279,32 @@ test('the human leaves writing by hand while their device writes, and the writin
   await shown(page);
 });
 
+test('the human writes on a model by hand in a chat, and their device is handed the three views as the chat shows them', async (t) => {
+  const { page, view } = await show(t, 'bracket.stl', bracket());
+  const model = view.getByRole('article', { name: 'bracket.stl' });
+  await view.getByRole('button', { name: 'Three views' }).click();
+  await view.getByText('Front: X →, Z ↑', { exact: true }).waitFor();
+  await view.getByRole('button', { name: 'Write by hand' }).click();
+  const panel = view.getByRole('complementary', { name: 'Writing by hand' });
+  const tablet = await (await browser.newContext({ viewport: { width: 820, height: 1100 }, hasTouch: true })).newPage();
+  await tablet.goto(await panel.getByRole('link', { name: 'Or open the page to write on in this browser' }).getAttribute('href'));
+  // What the human sees as they send it: the three views, each with its
+  // name, as large as the conversation lets them be.
+  const send = panel.getByRole('button', { name: 'Send to this device' });
+  await send.waitFor();
+  const saw = await shownNow(page, view.locator('.model-view'), model);
+  await send.click();
+  await tablet.getByText('Write on it by hand, then send it.').waitFor();
+  // That is what the device has before it.
+  const handed = await tablet.evaluate(async () => {
+    const picture = await (await fetch(document.querySelector('#sheet img').src)).blob();
+    return { type: picture.type, bytes: Array.from(new Uint8Array(await picture.arrayBuffer())) };
+  });
+  await sameAsShown(page, new Blob([new Uint8Array(handed.bytes)], { type: handed.type }), saw);
+  await tablet.context().close();
+  await shown(page);
+});
+
 test('the human reaches from the view what annone is and its privacy policy', async (t) => {
   const { page, view } = await show(t, 'notes.txt', 'one\n');
   // The view takes its height once the file is in it, and the link moves
@@ -326,6 +353,32 @@ test('the human sees a file of each kind the Server takes', async (t) => {
   }));
   await composer(video.view).getByText('Comment on at 0:01.5').waitFor();
   await shown(video.page);
+
+  // A model for a 3D printer, here a pyramid written out in words, is
+  // drawn by a part of the viewer that the page takes from the Server.
+  const facet = (normal, ...corners) => `facet normal ${normal}\nouter loop\n${corners.map((corner) => `vertex ${corner}\n`).join('')}endloop\nendfacet\n`;
+  const pyramid = `solid pyramid\n${facet('0 0 -1', '0 0 0', '0 10 0', '10 0 0')}${facet('0 -1 0', '0 0 0', '10 0 0', '0 0 10')}${facet('-1 0 0', '0 0 0', '0 0 10', '0 10 0')}${facet('1 1 1', '10 0 0', '0 10 0', '0 0 10')}endsolid pyramid\n`;
+  const model = await show(t, 'pyramid.stl', pyramid);
+  await model.view.getByRole('article', { name: 'pyramid.stl' }).locator('canvas').waitFor();
+  await model.view.getByText('Z', { exact: true }).waitFor();
+  await model.view.getByRole('button', { name: 'Three views' }).click();
+  await model.view.getByText('Front: X →, Z ↑', { exact: true }).waitFor();
+  // In a conversation the view is as high as the file needs, and a model
+  // has no height of its own: it is in the room there is for the file,
+  // all of its three views, none cut off.
+  const places = (...of) => model.frame().evaluate((names) => names.map((what) => {
+    const at = document.querySelector(what).getBoundingClientRect();
+    return { top: Math.round(at.top), bottom: Math.round(at.bottom) };
+  }), of);
+  const within = ([inner, outer], what) => assert.ok(inner.top >= outer.top && inner.bottom <= outer.bottom && inner.bottom - inner.top >= 120, `${what} is at ${JSON.stringify(inner)}, and its room at ${JSON.stringify(outer)}`);
+  within(await places('article canvas', 'article'), 'the model');
+  // Writing by hand, the code is in sight whole, for the device to read,
+  // and the model gives way to it and is whole still.
+  await model.view.getByRole('button', { name: 'Write by hand' }).click();
+  await model.view.getByRole('img', { name: 'The code for the device to read' }).waitFor();
+  within(await places('aside.hand canvas', 'aside.hand'), 'the code');
+  within(await places('article canvas', 'article'), 'the model beside the code');
+  await shown(model.page);
 
   const notebook = await show(t, 'work.ipynb', JSON.stringify({ nbformat: 4, cells: [{ cell_type: 'code', source: 'print(1)', outputs: [{ output_type: 'stream', name: 'stdout', text: 'one\n' }] }] }));
   await notebook.view.getByText('print(1)', { exact: true }).waitFor();

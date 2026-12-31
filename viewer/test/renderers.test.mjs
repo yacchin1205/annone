@@ -26,6 +26,7 @@ test('a kind is told by the name of a file, whatever its case, and a name that t
     ['demo.mp4', 'media'],
     ['talk.MP3', 'media'],
     ['paper.pdf', 'pdf'],
+    ['bracket.STL', 'model'],
     ['work.ipynb', 'notebook'],
     ['report.md', 'markdown'],
     ['notes.txt', 'text'],
