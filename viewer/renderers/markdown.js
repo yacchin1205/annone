@@ -9,6 +9,10 @@ export { where };
 export const shows = (name) => ['.md', '.markdown'].includes(extension(name));
 export const hint = () => 'Click a paragraph, heading or list item to comment on it, or a line number in the source.';
 
+export const anchor = () => 'In a Markdown file it is `lines: [first, last]` of its source, counted from 1.';
+
+export const type = () => 'text/plain; charset=utf-8';
+
 // An address on the web and a place in the page itself are followed as
 // they are. A path is the name of another file, which only the application
 // knows where to read. An address of any other scheme is one for a program

@@ -3,6 +3,10 @@ import { sheetOf } from '../part.js';
 
 export const hint = () => 'Comment on the file as a whole.';
 
+export const anchor = () => 'In a file that is not shown there is none: the comment is on the file as a whole.';
+
+export const type = () => 'application/octet-stream';
+
 export const where = () => 'the whole file';
 
 export const shows = () => false;

@@ -15,11 +15,6 @@ import viewer from './dist/app.html';
 // when a page of before could not show a result of now: a page changed in
 // any other way keeps its name, and a chat takes it within the hour.
 const UI = 'ui://annone/viewer-2.html';
-// The kinds of file the Server takes. One the Viewer would only take a
-// comment on as a whole is refused: in a chat the human would have nothing
-// before them to review.
-const TAKEN = ['text', 'markdown', 'image', 'pdf', 'media', 'notebook', 'model'];
-
 const MAX_BYTES = 100 * 1024 * 1024;
 const KEPT_MS = 60 * 60 * 1000;
 
@@ -60,7 +55,10 @@ async function keep(downloadUrl, name, own, bucket) {
   const size = Number(length);
   if (size > MAX_BYTES) await refuse(`the file is ${size} bytes; annone shows up to ${MAX_BYTES}`);
   const kind = Viewer.kindOf(name);
-  if (!TAKEN.includes(kind)) await refuse(`annone does not show ${name}: its name tells no kind of file annone shows`);
+  // A file the Viewer does not show is refused, though the Viewer takes a
+  // comment on such a file as a whole: in a chat the human would have
+  // nothing before them to review.
+  if (kind === 'other') await refuse(`annone does not show ${name}: its name tells no kind of file annone shows`);
   // The name is in the key only by what it makes of the file: the kind it
   // is shown as and the type it is served as.
   const type = servedAs(name, kind);
@@ -115,13 +113,9 @@ async function serve(request, bucket, page, key) {
 
 const AFTER = 'The human now reviews it: they point at places in it and write comments. They may also write on it by hand. When they finish the review, a message comes with their comments as YAML, each with its anchor, and with pictures of the file as they saw it with what they wrote on it by hand, or saying that they left none: wait for that message instead of asking what to change, and do not review the file yourself in their place. Show one file at a time: a human reviews one thing at a time, so show another file only after the message that this review is finished.';
 
-// What an anchor says, for the agent that reads a review: the Viewer's
-// definition of a place, docs/model/viewer/interface.svg, in words.
-const ANCHOR = 'The anchor of a comment is the place it is on. In a text or a Markdown file it is `lines: [first, last]`, counted from 1. In an image it is `point: [x, y]` or `rect: [x, y, width, height]`, in fractions of the picture from its left and its top. In a PDF it is `page`, counted from 1, with `point` or `rect` as in an image, and with a rect `quote`, the text under it where there is some. In a video or a sound it is `time`, in seconds. In a notebook it is `cell`, counted from 1, and `part`: `source` with `lines` of the source of the cell, or `output` with `output`, counted from 1 in the cell, and `lines` of that output where it is text.';
-
 function shown(origin, name, { key, kind }) {
   return {
-    content: [{ type: 'text', text: `${name} is with the human for review in the annone viewer. ${AFTER}` }],
+    content: [{ type: 'text', text: `${name} is with the human for review in the annone viewer. ${AFTER} The anchor of a comment is the place it is on. ${Viewer.anchorOf(kind)}` }],
     _meta: { annone: { name, kind, hash: key, url: `${origin}/files/${key}`, pdfjs: origin + '/pdfjs/' } },
   };
 }
@@ -139,7 +133,7 @@ function newServer(origin, env) {
   server.registerResource('annone-viewer-earlier', new ResourceTemplate('ui://annone/{page}', { list: undefined }), { mimeType: RESOURCE_MIME_TYPE }, async (uri) => page(uri.href));
   registerAppTool(server, 'show_file_for_review', {
     title: 'Show a file for review',
-    description: `Shows a file to the human for their review in the annone viewer, where they point at places in it and comment. It shows a text, a Markdown file, an image, a PDF, a video or a sound, a Jupyter notebook, and a 3D model in an STL file, which it tells by the file's name. Use it for a file made or uploaded in this conversation that the human is to look over. ${AFTER} ${ANCHOR}`,
+    description: `Shows a file to the human for their review in the annone viewer, where they point at places in it and comment. It tells the kind of a file by the file's name. Use it for a file made or uploaded in this conversation that the human is to look over. ${AFTER}`,
     inputSchema: {
       file: z.object({
         download_url: z.string(),

@@ -4,6 +4,10 @@ import { sheetOf } from '../part.js';
 
 export const hint = () => 'Click a line number to comment on it; shift-click to extend the range.';
 
+export const anchor = () => 'In a text it is `lines: [first, last]`, counted from 1.';
+
+export const type = () => 'text/plain; charset=utf-8';
+
 // A text is told by its name alone, as every kind is: what a file holds is
 // not looked into. A text under another name is shown as one where the
 // application says that it is.

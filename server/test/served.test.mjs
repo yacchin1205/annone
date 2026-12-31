@@ -14,6 +14,7 @@ test('a kept file is served as what it is shown as, and as nothing a browser wou
     ['paper.pdf', 'pdf', 'application/octet-stream'],
     ['demo.mp4', 'media', 'video/mp4'],
     ['talk.MP3', 'media', 'audio/mpeg'],
+    ['bracket.stl', 'model', 'application/octet-stream'],
   ]) assert.equal(servedAs(name, kind), type, name);
   assert.throws(() => servedAs('LICENSE', 'image'), /no type to serve LICENSE under/);
 });

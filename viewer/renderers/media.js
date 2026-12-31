@@ -11,6 +11,10 @@ export const shows = (name) => VIDEO.has(extension(name)) || AUDIO.has(extension
 
 export const hint = () => 'Pause where you want to comment; the comment is at that moment.';
 
+export const anchor = () => 'In a video or a sound it is `time`, in seconds.';
+
+export const type = (name) => VIDEO.get(extension(name)) ?? AUDIO.get(extension(name));
+
 function clock(seconds) {
   const minutes = Math.floor(seconds / 60);
   return `${minutes}:${(seconds - minutes * 60).toFixed(1).padStart(4, '0')}`;

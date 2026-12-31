@@ -6,6 +6,10 @@ export const shows = (name) => extension(name) === '.stl';
 
 export const hint = () => 'Drag to turn the model. Comment on the file as a whole, or write on what is shown by hand.';
 
+export const anchor = () => 'In a 3D model in an STL file there is none: the comment is on the model as a whole. A place on it is shown in a picture written on by hand, which is of the model from any side with its X, Y and Z axes drawn, or of its top, front and right side, each named with the way its axes run.';
+
+export const type = () => 'model/stl';
+
 export const where = () => 'the whole file';
 
 // What draws a model is as large as the rest of the Viewer, so it is not

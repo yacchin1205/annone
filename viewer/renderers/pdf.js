@@ -7,6 +7,10 @@ export const shows = (name) => extension(name) === '.pdf';
 
 export const hint = () => 'Click a spot of a page, or drag over an area, to comment on it.';
 
+export const anchor = () => 'In a PDF it is `page`, counted from 1, with `point: [x, y]` or `rect: [x, y, width, height]`, in fractions of the page from its left and its top, and with a rect `quote`, the text under it where there is some.';
+
+export const type = () => 'application/pdf';
+
 export const where = (anchor) => `page ${anchor.page}, ${whereOn(anchor)}` + (anchor.quote === undefined ? '' : `: “${anchor.quote}”`);
 
 export function render(view) {

@@ -33,7 +33,7 @@
   <rect width="1430" height="980" fill="#fff"/>
 
   <!-- Viewer -->
-  <rect class="box" x="30" y="40" width="390" height="290"/>
+  <rect class="box" x="30" y="40" width="390" height="326"/>
   <text class="name" x="225" y="62">Viewer</text>
   <line class="rule" x1="30" y1="72" x2="420" y2="72"/>
   <text class="static" x="42" y="92">pdfjs: String</text>
@@ -43,41 +43,43 @@
   <text class="static" x="58" y="156">permission: Permission, links: LinkResolver,</text>
   <text class="static" x="58" y="174">handwritings: Handwriting [*]): Viewer</text>
   <text class="static" x="42" y="196">kindOf(name: String): Kind</text>
-  <text x="42" y="220">setComments(comments: Comment [*])</text>
-  <text x="42" y="238">setHandwritings(handwritings: Handwriting [*])</text>
-  <text x="42" y="256">setPermission(permission: Permission)</text>
-  <text x="42" y="274">addTool(tool: Element)</text>
-  <text x="42" y="292">on(listener: Listener)</text>
-  <text x="42" y="310">destroy()</text>
+  <text class="static" x="42" y="214">anchorOf(kind: Kind): String</text>
+  <text class="static" x="42" y="232">typeOf(kind: Kind, name: String): String [0..1]</text>
+  <text x="42" y="256">setComments(comments: Comment [*])</text>
+  <text x="42" y="274">setHandwritings(handwritings: Handwriting [*])</text>
+  <text x="42" y="292">setPermission(permission: Permission)</text>
+  <text x="42" y="310">addTool(tool: Element)</text>
+  <text x="42" y="328">on(listener: Listener)</text>
+  <text x="42" y="346">destroy()</text>
 
   <!-- Listener -->
-  <rect class="box" x="30" y="360" width="390" height="206"/>
-  <text class="key" x="225" y="378">«interface»</text>
-  <text class="name" x="225" y="396">Listener</text>
-  <line class="rule" x1="30" y1="404" x2="420" y2="404"/>
-  <text x="42" y="426">«signal» CommentAdded()</text>
-  <text x="42" y="444">«signal» CommentRevised()</text>
-  <text x="42" y="462">«signal» CommentRemoved()</text>
-  <text x="42" y="480">«signal» CommentResolved()</text>
-  <text x="42" y="498">«signal» UnsavedCommentChanged()</text>
-  <text x="42" y="516">«signal» HandwritingAdded()</text>
-  <text x="42" y="534">«signal» HandwritingRemoved()</text>
-  <text x="42" y="552">«signal» UnsavedHandwritingChanged()</text>
+  <rect class="box" x="30" y="386" width="390" height="206"/>
+  <text class="key" x="225" y="404">«interface»</text>
+  <text class="name" x="225" y="422">Listener</text>
+  <line class="rule" x1="30" y1="430" x2="420" y2="430"/>
+  <text x="42" y="452">«signal» CommentAdded()</text>
+  <text x="42" y="470">«signal» CommentRevised()</text>
+  <text x="42" y="488">«signal» CommentRemoved()</text>
+  <text x="42" y="506">«signal» CommentResolved()</text>
+  <text x="42" y="524">«signal» UnsavedCommentChanged()</text>
+  <text x="42" y="542">«signal» HandwritingAdded()</text>
+  <text x="42" y="560">«signal» HandwritingRemoved()</text>
+  <text x="42" y="578">«signal» UnsavedHandwritingChanged()</text>
 
   <!-- LinkResolver -->
-  <rect class="box" x="30" y="596" width="390" height="76"/>
-  <text class="key" x="225" y="614">«interface»</text>
-  <text class="name" x="225" y="632">LinkResolver</text>
-  <line class="rule" x1="30" y1="640" x2="420" y2="640"/>
-  <text x="42" y="662">resolveLink(path: String, type: LinkType): String [0..1]</text>
+  <rect class="box" x="30" y="612" width="390" height="76"/>
+  <text class="key" x="225" y="630">«interface»</text>
+  <text class="name" x="225" y="648">LinkResolver</text>
+  <line class="rule" x1="30" y1="656" x2="420" y2="656"/>
+  <text x="42" y="678">resolveLink(path: String, type: LinkType): String [0..1]</text>
 
   <!-- LinkType -->
-  <rect class="box" x="30" y="712" width="150" height="84"/>
-  <text class="key" x="105" y="730">«enumeration»</text>
-  <text class="name" x="105" y="748">LinkType</text>
-  <line class="rule" x1="30" y1="756" x2="180" y2="756"/>
-  <text x="42" y="774">image</text>
-  <text x="42" y="790">link</text>
+  <rect class="box" x="30" y="718" width="150" height="84"/>
+  <text class="key" x="105" y="736">«enumeration»</text>
+  <text class="name" x="105" y="754">LinkType</text>
+  <line class="rule" x1="30" y1="762" x2="180" y2="762"/>
+  <text x="42" y="780">image</text>
+  <text x="42" y="796">link</text>
 
   <!-- File -->
   <rect class="box" x="470" y="40" width="290" height="110"/>
@@ -270,12 +272,12 @@
   <text class="on" x="310" y="18">«use»</text>
 
   <!-- Usage: the interfaces the Viewer requires -->
-  <path class="dep" d="M120,330 V360"/>
-  <text class="on" x="128" y="350">«use»</text>
-  <path class="dep" d="M30,210 H18 V634 H30"/>
-  <text class="on" x="36" y="586">«use»</text>
-  <path class="dep" d="M100,672 V712"/>
-  <text class="on" x="108" y="698">«use»</text>
+  <path class="dep" d="M120,366 V386"/>
+  <text class="on" x="128" y="380">«use»</text>
+  <path class="dep" d="M30,210 H18 V650 H30"/>
+  <text class="on" x="36" y="606">«use»</text>
+  <path class="dep" d="M100,688 V718"/>
+  <text class="on" x="108" y="706">«use»</text>
 
   <!-- Send: the signals the Viewer sends -->
   <path class="depline" d="M30,120 H8 V842 H1295"/>

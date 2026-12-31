@@ -9,6 +9,14 @@ export class Viewer {
     return Object.keys(renderers).find((kind) => renderers[kind].shows(name)) ?? 'other';
   }
 
+  static anchorOf(kind) {
+    return renderers[kind].anchor();
+  }
+
+  static typeOf(kind, name) {
+    return renderers[kind].type(name);
+  }
+
   static async show(place, file, given, permission, links, handwritings) {
     const viewer = new Viewer();
     const renderer = renderers[file.kind];

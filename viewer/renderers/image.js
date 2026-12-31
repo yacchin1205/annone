@@ -8,6 +8,10 @@ export const shows = (name) => TYPES.has(extension(name));
 
 export const hint = () => 'Click a spot, or drag over an area, to comment on it.';
 
+export const anchor = () => 'In an image it is `point: [x, y]` or `rect: [x, y, width, height]`, in fractions of the picture from its left and its top.';
+
+export const type = (name) => TYPES.get(extension(name));
+
 const percent = (v) => Math.round(v * 100) + '%';
 
 // A spot or an area in words, for an image and for a page of a PDF.
