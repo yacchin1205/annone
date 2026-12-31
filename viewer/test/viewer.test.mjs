@@ -777,7 +777,12 @@ test('the application receives what the human wrote on the file by hand, each ti
   assert.equal(one.type, 'image/jpeg');
   assert.deepEqual((await told(page, 'unsavedHandwritingChanged', 2)).at(-1), { signal: 'unsavedHandwritingChanged', present: false });
   assert.deepEqual(one.bytes, red);
-  await seen(byHand(page).getByRole('img', { name: 'Written by hand, 1' }));
+  // The human sees what they wrote: the picture itself, here its red.
+  const listed = byHand(page).getByRole('img', { name: 'Written by hand, 1' });
+  await seen(listed);
+  await page.waitForFunction((canvas) => canvas.width === 40, await listed.elementHandle());
+  const [r, g, b] = await listed.evaluate((canvas) => Array.from(canvas.getContext('2d').getImageData(20, 10, 1, 1).data));
+  assert.ok(r > 200 && g < 60 && b < 60, `the picture is drawn: ${[r, g, b]}`);
   // What the device sent back ends that pairing at the review tool.
   for (let i = 0; i < 50 && pairings.has(first.id); i++) await new Promise((done) => setTimeout(done, 100));
   assert.equal(pairings.has(first.id), false, 'the pairing is ended');
@@ -799,7 +804,11 @@ test('the application receives what the human wrote on the file by hand, each ti
   // What was written on the file as it is now is not marked; what the
   // application holds from the file as it was before is.
   await unseen(byHand(page).getByText('file changed since'));
-  await page.evaluate(() => window.viewer.setHandwritings([{ id: 'old', time: '2026-12-01T10:00:00Z', fileHash: 'of the file before', picture: new Blob(['x'], { type: 'image/jpeg' }) }]));
+  await page.evaluate(async () => {
+    const canvas = new OffscreenCanvas(40, 20);
+    canvas.getContext('2d');
+    window.viewer.setHandwritings([{ id: 'old', time: '2026-12-01T10:00:00Z', fileHash: 'of the file before', picture: await canvas.convertToBlob({ type: 'image/jpeg' }) }]);
+  });
   await seen(byHand(page).getByRole('listitem').getByText('file changed since'));
   await shown(page);
 });

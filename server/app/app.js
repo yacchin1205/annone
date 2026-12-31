@@ -68,9 +68,16 @@ const base64 = async (blob) => {
 // The file as the Server keeps and serves it, for the Viewer to show.
 async function keptAt({ name, kind, hash, url }) {
   if (!(await fetch(url, { headers: { range: 'bytes=0-0' } })).ok) throw new Error('the file is not kept');
-  // An SVG is served as a download: the page gives it its type back.
+  // An SVG is served as a download: the page gives it its type back, in an
+  // address that holds the image itself, since a chat lets no image load
+  // from an address the page made for one.
   if (kind === 'image' && servedAs(name, kind) === DOWNLOAD) {
-    url = URL.createObjectURL(new Blob([await (await fetch(url)).arrayBuffer()], { type: 'image/svg+xml' }));
+    const image = new Blob([await (await fetch(url)).arrayBuffer()], { type: 'image/svg+xml' });
+    url = await new Promise((done) => {
+      const reader = new FileReader();
+      reader.addEventListener('load', () => done(reader.result));
+      reader.readAsDataURL(image);
+    });
   }
   return { name, kind, hash, url };
 }

@@ -173,7 +173,7 @@ The review tool is a service that passes the pictures between the viewer and the
 - The pictures are encrypted in the viewer and in the page on the other device. The review tool stores only the encrypted form and has no key to it.
 - The picture of the file is made in the page. For it, the viewer reads again the images that the page shows, and nothing else: an image that it cannot read is drawn as a crossed box. A picture larger than 2 MiB is made smaller until it fits.
 - The picture is sent only after the reviewer confirms in the viewer that the device that read the code is theirs.
-- A page with a Content Security Policy must allow the origin of the review tool in `connect-src`, and `blob:` and `data:` in `img-src`. Under a `style-src` without `'unsafe-inline'`, making the picture of an image file reports one blocked inline style in the console; the picture is not affected.
+- A page with a Content Security Policy must allow the origin of the review tool in `connect-src`, and `data:` in `img-src`. Under a `style-src` without `'unsafe-inline'`, making the picture of an image file reports one blocked inline style in the console; the picture is not affected.
 
 ## How file content is rendered
 

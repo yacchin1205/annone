@@ -102,6 +102,15 @@ async function call(name, address = `${STORE}/${name}`) {
 
 const WIDTH = 768; // about what a conversation gives a view
 
+// A picture that is drawn has pixels: one that is not is clear all through.
+async function expectDrawn(picture) {
+  for (let i = 0; i < 50; i++) {
+    if (await picture.evaluate((canvas) => canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.some((value) => value !== 0))) return;
+    await new Promise((done) => setTimeout(done, 100));
+  }
+  assert.fail('the picture is not drawn');
+}
+
 // The chat's part: it takes the page the tool names from the Server, puts
 // it in a frame under the origin it runs views under, and hands it the
 // tool's result.
@@ -114,7 +123,11 @@ async function open(t, tool, result) {
   if (films && !film) film = await (await context()).newPage();
   const page = film ?? await (await context()).newPage();
   const [view] = (await agent('resources/read', { uri: tool._meta.ui.resourceUri })).contents;
-  await page.route(sandbox + '/**', (route) => route.fulfill({ contentType: 'text/html', body: view.text }));
+  // A chat makes a policy for the frame of what the page says it loads
+  // from: for images, as ChatGPT was seen to, with no image of an address
+  // the page made for itself.
+  const images = `img-src 'self' data: ${view._meta.ui.csp.resourceDomains.join(' ')}`;
+  await page.route(sandbox + '/**', (route) => route.fulfill({ contentType: 'text/html', headers: { 'content-security-policy': images }, body: view.text }));
   await page.goto(chatOrigin + '/');
   await page.waitForFunction(() => typeof window.chat === 'function');
   if (films) await page.evaluate((title) => document.body.append(Object.assign(document.createElement('p'), { textContent: title, style: 'margin:0;padding:.7em 1em;background:#222;color:#fff;font:18px system-ui,sans-serif' })), t.name);
@@ -201,7 +214,10 @@ test('the human writes on the file by hand, on a device of theirs suited to it, 
   assert.equal(await tablet.getByRole('button', { name: 'Undo' }).isDisabled(), true, 'what is sent is not changed here');
 
   // What they wrote is in the view, and goes to the agent with the review.
-  await panel.getByRole('img', { name: 'Written by hand, 1' }).waitFor();
+  const listed = panel.getByRole('img', { name: 'Written by hand, 1' });
+  await listed.waitFor();
+  // It is the picture itself that they see, under the chat's policy too.
+  await expectDrawn(listed);
   // A code is there again, for the human to write on another part.
   await panel.getByRole('img', { name: 'The code for the device to read' }).waitFor();
   await view.getByRole('button', { name: 'Finish review' }).click();

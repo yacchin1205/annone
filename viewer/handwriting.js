@@ -23,6 +23,18 @@ function code(address) {
   return canvas;
 }
 
+// A picture the application holds, drawn here. It is not shown as an image
+// of an address made for it: a page's policy may let no such image load,
+// as a chat's does not.
+function drawn(picture, label) {
+  const canvas = element('canvas', { role: 'img', 'aria-label': label });
+  createImageBitmap(picture).then((bitmap) => {
+    Object.assign(canvas, { width: bitmap.width, height: bitmap.height });
+    canvas.getContext('2d').drawImage(bitmap, 0, 0);
+  });
+  return canvas;
+}
+
 // Writing by hand, beside the file in the comments' place while the human
 // has chosen it among the tools. What was written is the application's,
 // as the comments are: the human's writing and removing are told to it,
@@ -30,7 +42,6 @@ function code(address) {
 export function handwriting({ file, tools, comments, content, tool, tell, say }, given, permitted) {
   let handwritings = given;
   let permission = permitted;
-  let urls = [];
   const button = element('button', { type: 'button', class: 'hand', 'aria-pressed': 'false' });
   const joining = element('div', { class: 'joining' });
   const list = element('ol', { class: 'written' });
@@ -120,10 +131,8 @@ export function handwriting({ file, tools, comments, content, tool, tell, say },
 
   function render() {
     button.textContent = handwritings.length ? `Write by hand (${handwritings.length})` : 'Write by hand';
-    for (const url of urls) URL.revokeObjectURL(url);
-    urls = handwritings.map(({ picture }) => URL.createObjectURL(picture));
-    list.replaceChildren(...handwritings.map(({ id, time, fileHash }, i) => {
-      const item = element('li', {}, element('img', { src: urls[i], alt: `Written by hand, ${i + 1}` }), element('span', { class: 'when' }, new Date(time).toLocaleString()));
+    list.replaceChildren(...handwritings.map(({ id, time, fileHash, picture }, i) => {
+      const item = element('li', {}, drawn(picture, `Written by hand, ${i + 1}`), element('span', { class: 'when' }, new Date(time).toLocaleString()));
       if (fileHash !== file.hash) item.append(element('span', { class: 'stale' }, 'file changed since'));
       if (permission.handwriting) {
         const remove = element('button', { type: 'button' }, 'Remove');
