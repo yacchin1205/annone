@@ -42,6 +42,26 @@ cpSync(pdfjs + 'LICENSE', 'dist/assets/pdfjs/LICENSE');
 // into only when the server says any origin may.
 writeFileSync('dist/assets/_headers', '/pdfjs/*\n  Access-Control-Allow-Origin: *\n  X-Content-Type-Options: nosniff\n');
 
+// The page a human writes by hand on, which a device opens by itself.
+const write = (await build({ entryPoints: ['review/write.js'], bundle: true, format: 'esm', minify: true, write: false })).outputFiles[0].text;
+writeFileSync('dist/assets/write.html', `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>annone: write by hand</title>
+<style>${readFileSync('review/write.css', 'utf8')}</style>
+</head>
+<body>
+<header><span id="status" role="status">Joining the review…</span><span id="tools"><button type="button" id="undo" disabled>Undo</button><button type="button" id="clear" disabled>Clear</button><button type="button" id="send" disabled>Send</button></span></header>
+<dialog id="sure" aria-labelledby="asked"><p id="asked">Send it to the review? After that it cannot be changed here.</p><div><button type="button" id="no">Keep writing</button><button type="button" id="yes">Send it</button></div></dialog>
+<main><div id="sheet"></div></main>
+<script type="module">${write.replaceAll('</script', '<\\/script')}</script>
+</body>
+</html>
+`);
+
 // The service's own pages, for a human who follows the view's link to it:
 // what annone is, and the privacy policy as the repository has it.
 const page = (title, body) => `<!doctype html>

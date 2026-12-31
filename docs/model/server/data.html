@@ -112,13 +112,13 @@
   },
   {
    "id": "message",
-   "path": "the review, as YAML",
+   "path": "the review",
    "where": "conversation",
    "per": "one per review finished",
    "fields": [
-    "file: the file's name",
-    "comments: for each comment, its anchor and its body",
-    "or, in words, that the review ended with no comment"
+    "as YAML: file, the file's name; comments, for each comment its anchor and its body",
+    "pictures: the file as the human saw it, with what they wrote on it by hand [*]",
+    "or, in words, that the review ended with nothing said"
    ],
    "feature": "A review in a chat"
   },
@@ -148,6 +148,33 @@
     "when it was fetched"
    ],
    "feature": "A file shown"
+  },
+  {
+   "id": "pairing",
+   "path": "a pairing",
+   "where": "server",
+   "per": "one per time a device is to write on a part of the file, until the view ends it, and an hour after it last changed at the most",
+   "fields": [
+    "id: what the view and the device name it by",
+    "the digest of the secret of the view that made it",
+    "the digests of the pairing token of the code shown now and of the one before it, of which one device uses one, once",
+    "of the device that joined: its public key, the proof that it read the view's code, and the digest of its secret",
+    "which ways a picture has gone: one goes each way",
+    "when it last changed"
+   ],
+   "feature": "Writing by hand, on a device suited to it"
+  },
+  {
+   "id": "sealed",
+   "path": "a sealed picture",
+   "where": "server",
+   "per": "at most one each way per pairing, until the side it is for takes it or the view ends the pairing; handed over for five minutes, and gone within ten",
+   "fields": [
+    "which way it goes: to the device, a part of the file as the human sees the file; to the view, the same with what they wrote on it",
+    "the picture, encrypted between the view and the device: annone holds no key to it",
+    "when it was left"
+   ],
+   "feature": "Writing by hand, on a device suited to it"
   }
  ],
  "relations": [
@@ -174,6 +201,14 @@
    "label": "is read from",
    "tail": "*",
    "head": "0..1"
+  },
+  {
+   "from": "sealed",
+   "to": "pairing",
+   "kind": "refers",
+   "label": "is passed within",
+   "tail": "0..2",
+   "head": "1"
   }
  ]
 }

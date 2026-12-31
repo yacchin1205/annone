@@ -25,7 +25,7 @@ export function comments({ root, list, status, file, renderer, tell }, given, pe
     const present = (composer !== null && composer.field.value.trim() !== '') || editing !== null;
     if (present === drafted) return;
     drafted = present;
-    tell('draft', { present });
+    tell('unsavedCommentChanged', { present });
   }
 
   function unselect() {
@@ -74,7 +74,7 @@ export function comments({ root, list, status, file, renderer, tell }, given, pe
     if (!body) return;
     const anchor = selection;
     clearSelection();
-    tell('addition', { anchor, body });
+    tell('commentAdded', { anchor, body });
   }
 
   function button(label, act) {
@@ -107,7 +107,7 @@ export function comments({ root, list, status, file, renderer, tell }, given, pe
           editing = null;
           render();
           draft();
-          tell('revision', { id: comment.id, body });
+          tell('commentRevised', { id: comment.id, body });
         }), button('Cancel', () => {
           editing = null;
           render();
@@ -121,7 +121,7 @@ export function comments({ root, list, status, file, renderer, tell }, given, pe
           // a page is shown in may not open a dialog.
           tools.append('Delete this comment? ', button('Delete it', () => {
             deleting = null;
-            tell('removal', { id: comment.id });
+            tell('commentRemoved', { id: comment.id });
           }), button('Keep it', () => {
             deleting = null;
             render();
@@ -130,7 +130,7 @@ export function comments({ root, list, status, file, renderer, tell }, given, pe
           if (permission.resolving) {
             const check = element('input', { type: 'checkbox' });
             check.checked = comment.resolved;
-            check.addEventListener('change', () => tell('resolution', { id: comment.id, resolved: check.checked }));
+            check.addEventListener('change', () => tell('commentResolved', { id: comment.id, resolved: check.checked }));
             tools.append(element('label', {}, check, ' resolved'));
           }
           if (permission.commenting) {

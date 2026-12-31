@@ -1,5 +1,6 @@
 import { element } from '../element.js';
 import { extension } from '../extension.js';
+import { sheetOf, wholeOf } from '../part.js';
 import { mark, pointable, scalable, where as whereOn } from './image.js';
 
 export const shows = (name) => extension(name) === '.pdf';
@@ -127,12 +128,13 @@ export function render(view) {
       });
     }
     size(null);
-    const showing = toolbar(view, doc.numPages, pages, textOf);
+    toolbar(view, doc.numPages, pages, textOf);
+    const at = () => showing(content, pages) - 1;
     scalable(view, {
       what: 'page',
       steps: [25, 50, 75, 100, 125, 150, 200, 300, 400],
-      shown: () => pages[showing() - 1].getBoundingClientRect().width / own[showing() - 1].width * 100,
-      part: () => pages[showing() - 1],
+      shown: () => pages[at()].getBoundingClientRect().width / own[at()].width * 100,
+      part: () => pages[at()],
       size,
     });
     view.redraw();
@@ -149,6 +151,8 @@ export function render(view) {
       return canvas ? mark(canvas, anchor, resolved) : () => {};
     },
     reveal: pageOf,
+    // The page the human is at; until the PDF is read there is none.
+    toWriteOn: () => (pages.length ? wholeOf(pages[showing(content, pages) - 1]) : sheetOf(content)),
   };
 }
 
@@ -182,29 +186,8 @@ function toolbar(view, count, pages, textOf) {
     to('Next page', '›', () => current + 1), to('Last page', '»', () => count),
     find, before, after, found));
 
-  const showing = () => {
-    const { top, bottom } = content.getBoundingClientRect();
-    let lo = 0;
-    let hi = pages.length - 1;
-    while (lo < hi) {
-      const mid = Math.floor((lo + hi) / 2);
-      if (pages[mid].getBoundingClientRect().bottom <= top) lo = mid + 1; else hi = mid;
-    }
-    let best = lo;
-    let most = -1;
-    for (let i = lo; i < pages.length; i++) {
-      const box = pages[i].getBoundingClientRect();
-      if (box.top >= bottom) break;
-      const seen = Math.min(box.bottom, bottom) - Math.max(box.top, top);
-      if (seen > most) {
-        most = seen;
-        best = i;
-      }
-    }
-    return best + 1;
-  };
   const update = () => {
-    current = showing();
+    current = showing(content, pages);
     if (document.activeElement !== pageNo) pageNo.value = current;
   };
   content.addEventListener('scroll', update, { passive: true });
@@ -295,5 +278,27 @@ function toolbar(view, count, pages, textOf) {
       find.select();
     }
   });
-  return showing;
+}
+
+// The page the window shows most of, counted from 1.
+function showing(content, pages) {
+  const { top, bottom } = content.getBoundingClientRect();
+  let lo = 0;
+  let hi = pages.length - 1;
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (pages[mid].getBoundingClientRect().bottom <= top) lo = mid + 1; else hi = mid;
+  }
+  let best = lo;
+  let most = -1;
+  for (let i = lo; i < pages.length; i++) {
+    const box = pages[i].getBoundingClientRect();
+    if (box.top >= bottom) break;
+    const seen = Math.min(box.bottom, bottom) - Math.max(box.top, top);
+    if (seen > most) {
+      most = seen;
+      best = i;
+    }
+  }
+  return best + 1;
 }

@@ -102,6 +102,15 @@ async function call(name, address = `${STORE}/${name}`) {
 
 const WIDTH = 768; // about what a conversation gives a view
 
+// A picture that is drawn has pixels: one that is not is clear all through.
+async function expectDrawn(picture) {
+  for (let i = 0; i < 50; i++) {
+    if (await picture.evaluate((canvas) => canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.some((value) => value !== 0))) return;
+    await new Promise((done) => setTimeout(done, 100));
+  }
+  assert.fail('the picture is not drawn');
+}
+
 // The chat's part: it takes the page the tool names from the Server, puts
 // it in a frame under the origin it runs views under, and hands it the
 // tool's result.
@@ -114,7 +123,11 @@ async function open(t, tool, result) {
   if (films && !film) film = await (await context()).newPage();
   const page = film ?? await (await context()).newPage();
   const [view] = (await agent('resources/read', { uri: tool._meta.ui.resourceUri })).contents;
-  await page.route(sandbox + '/**', (route) => route.fulfill({ contentType: 'text/html', body: view.text }));
+  // A chat makes a policy for the frame of what the page says it loads
+  // from: for images, as ChatGPT was seen to, with no image of an address
+  // the page made for itself.
+  const images = `img-src 'self' data: ${view._meta.ui.csp.resourceDomains.join(' ')}`;
+  await page.route(sandbox + '/**', (route) => route.fulfill({ contentType: 'text/html', headers: { 'content-security-policy': images }, body: view.text }));
   await page.goto(chatOrigin + '/');
   await page.waitForFunction(() => typeof window.chat === 'function');
   if (films) await page.evaluate((title) => document.body.append(Object.assign(document.createElement('p'), { textContent: title, style: 'margin:0;padding:.7em 1em;background:#222;color:#fff;font:18px system-ui,sans-serif' })), t.name);
@@ -159,8 +172,117 @@ test('the agent shows the human a file to review, the human comments on its line
   await shown(page);
 });
 
+test('the human writes on the file by hand, on a device of theirs suited to it, and the agent in the chat sees what they wrote', async (t) => {
+  const { page, view } = await show(t, 'notes.txt', 'one\ntwo\nthree\n');
+  await view.getByText('three', { exact: true }).waitFor();
+  await view.getByRole('button', { name: 'Write by hand' }).click();
+  const panel = view.getByRole('complementary', { name: 'Writing by hand' });
+  await panel.getByRole('img', { name: 'The code for the device to read' }).waitFor();
+  // The code is the address a device opens: here it is taken as a link.
+  const address = await panel.getByRole('link', { name: 'Or open the page to write on in this browser' }).getAttribute('href');
+  assert.ok(address.startsWith(url.origin + '/write#'), address);
+
+  // The device: another browser, with nothing of the chat's.
+  const tablet = await (await browser.newContext({ viewport: { width: 820, height: 1100 }, hasTouch: true })).newPage();
+  await tablet.goto(address);
+  assert.equal(new URL(tablet.url()).hash, '', 'the address is not kept with the page');
+  // The device has nothing until the human says in the view that it is theirs.
+  await tablet.getByText('Joined. Now choose “Send to this device” in the review.').waitFor();
+  await panel.getByRole('button', { name: 'Send to this device' }).click();
+  await tablet.getByText('Write on it by hand, then send it.').waitFor();
+  await panel.getByText('Your device has the part of the file to write on.').waitFor();
+  // The human writes: a stroke across the file as it is seen.
+  const sheet = await tablet.locator('#sheet').boundingBox();
+  await tablet.mouse.move(sheet.x + 60, sheet.y + 60);
+  await tablet.mouse.down();
+  for (let i = 1; i <= 20; i++) await tablet.mouse.move(sheet.x + 60 + i * 12, sheet.y + 60 + Math.sin(i / 3) * 25);
+  await tablet.mouse.up();
+  // Clearing is taken back as a stroke is.
+  await tablet.getByRole('button', { name: 'Clear' }).click();
+  assert.equal(await tablet.getByRole('button', { name: 'Send', exact: true }).isDisabled(), true, 'nothing to send once cleared');
+  await tablet.getByRole('button', { name: 'Undo' }).click();
+  // Sending ends the writing on this part, so it is asked about first.
+  assert.equal(await tablet.getByRole('button', { name: 'Send it' }).isVisible(), false, 'not asked before the human sends');
+  await tablet.getByRole('button', { name: 'Send', exact: true }).click();
+  await tablet.getByRole('dialog', { name: 'Send it to the review? After that it cannot be changed here.' }).waitFor();
+  // They think of one thing more to write, and send after that.
+  await tablet.getByRole('button', { name: 'Keep writing' }).click();
+  assert.equal(await tablet.getByRole('dialog').isVisible(), false);
+  await tablet.getByRole('button', { name: 'Send', exact: true }).click();
+  await tablet.getByRole('button', { name: 'Send it' }).click();
+  await tablet.getByText('Sent: it is with the review now.').waitFor();
+  assert.equal(await tablet.getByRole('button', { name: 'Undo' }).isDisabled(), true, 'what is sent is not changed here');
+
+  // What they wrote is in the view, and goes to the agent with the review.
+  const listed = panel.getByRole('img', { name: 'Written by hand, 1' });
+  await listed.waitFor();
+  // It is the picture itself that they see, under the chat's policy too.
+  await expectDrawn(listed);
+  // A code is there again, for the human to write on another part.
+  await panel.getByRole('img', { name: 'The code for the device to read' }).waitFor();
+  await view.getByRole('button', { name: 'Finish review' }).click();
+  await view.getByText('Review finished. To review further, have the file shown again.').waitFor();
+  const [message] = await page.evaluate(() => window.said.messages);
+  assert.deepEqual(message.content.map((block) => [block.type, block.text ?? block.mimeType]), [
+    ['text', 'The review of notes.txt in the annone viewer is finished. A picture follows: the file as the human saw it, with what they wrote on it by hand.'],
+    ['image', 'image/jpeg'],
+  ]);
+  // The picture is the file with the stroke on it: the text's dark, and
+  // the ink's red.
+  const [dark, red] = await page.evaluate(async (data) => {
+    const picture = await createImageBitmap(await (await fetch('data:image/jpeg;base64,' + data)).blob());
+    const canvas = new OffscreenCanvas(picture.width, picture.height);
+    const c = canvas.getContext('2d');
+    c.drawImage(picture, 0, 0);
+    const pixels = c.getImageData(0, 0, picture.width, picture.height).data;
+    let dark = 0, red = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i] < 100 && pixels[i + 1] < 100 && pixels[i + 2] < 100) dark += 1;
+      if (pixels[i] > 180 && pixels[i + 1] < 80 && pixels[i + 2] < 80) red += 1;
+    }
+    return [dark, red];
+  }, message.content[1].data);
+  assert.ok(dark > 100, `the file's text is in the picture: ${dark}`);
+  assert.ok(red > 100, `what was written is in the picture: ${red}`);
+  await tablet.context().close();
+  await shown(page);
+});
+
+test('the human leaves writing by hand while their device writes, and the writing ends there', async (t) => {
+  const { page, view } = await show(t, 'notes.txt', 'one\ntwo\nthree\n');
+  await view.getByText('three', { exact: true }).waitFor();
+  await view.getByRole('button', { name: 'Write by hand' }).click();
+  const panel = view.getByRole('complementary', { name: 'Writing by hand' });
+  const tablet = await (await browser.newContext({ viewport: { width: 820, height: 1100 }, hasTouch: true })).newPage();
+  await tablet.goto(await panel.getByRole('link', { name: 'Or open the page to write on in this browser' }).getAttribute('href'));
+  // The device has nothing until the human says in the view that it is theirs.
+  await tablet.getByText('Joined. Now choose “Send to this device” in the review.').waitFor();
+  await panel.getByRole('button', { name: 'Send to this device' }).click();
+  await tablet.getByText('Write on it by hand, then send it.').waitFor();
+  await panel.getByText('Your device has the part of the file to write on.').waitFor();
+  // What the device has written would be lost: the human is asked, keeps
+  // it, and then ends it after all.
+  // The review is not finished over what the device has not sent back.
+  assert.equal(await view.getByRole('button', { name: 'Finish review' }).isDisabled(), true, 'not while the device writes');
+  await view.getByRole('button', { name: 'Write by hand' }).click();
+  await panel.getByText('Leaving writing by hand ends it there, and what is written there is lost.').waitFor();
+  await panel.getByRole('button', { name: 'Cancel' }).click();
+  await panel.getByText('Your device has the part of the file to write on.').waitFor();
+  await view.getByRole('button', { name: 'Write by hand' }).click();
+  await panel.getByRole('button', { name: 'End writing by hand' }).click();
+  await view.getByRole('complementary', { name: 'Comments' }).waitFor();
+  await tablet.getByText('Writing by hand was ended in the review.').waitFor();
+  assert.equal(await view.getByRole('button', { name: 'Finish review' }).isDisabled(), false);
+  assert.equal(await tablet.getByRole('button', { name: 'Send', exact: true }).isDisabled(), true);
+  await tablet.context().close();
+  await shown(page);
+});
+
 test('the human reaches from the view what annone is and its privacy policy', async (t) => {
   const { page, view } = await show(t, 'notes.txt', 'one\n');
+  // The view takes its height once the file is in it, and the link moves
+  // with that: the human reaches for it when the file is there.
+  await view.getByText('one', { exact: true }).waitFor();
   await view.getByRole('link', { name: `Powered by ${url.host}` }).click();
   await page.waitForFunction(() => window.said.links.length === 1);
   const [address] = await page.evaluate(() => window.said.links);

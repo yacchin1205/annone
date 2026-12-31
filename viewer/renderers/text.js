@@ -1,5 +1,6 @@
 import { element } from '../element.js';
 import { extension } from '../extension.js';
+import { sheetOf } from '../part.js';
 
 export const hint = () => 'Click a line number to comment on it; shift-click to extend the range.';
 
@@ -138,5 +139,6 @@ export async function render(view) {
   return {
     mark: (anchor) => text.mark(anchor.lines),
     reveal: (anchor) => text.reveal(anchor.lines),
+    toWriteOn: () => sheetOf(view.content),
   };
 }

@@ -59,12 +59,25 @@ function review(name, comments) {
   return document.toString({ flowCollectionPadding: false });
 }
 
+const base64 = async (blob) => {
+  let text = '';
+  for (const byte of new Uint8Array(await blob.arrayBuffer())) text += String.fromCharCode(byte);
+  return btoa(text);
+};
+
 // The file as the Server keeps and serves it, for the Viewer to show.
 async function keptAt({ name, kind, hash, url }) {
   if (!(await fetch(url, { headers: { range: 'bytes=0-0' } })).ok) throw new Error('the file is not kept');
-  // An SVG is served as a download: the page gives it its type back.
+  // An SVG is served as a download: the page gives it its type back, in an
+  // address that holds the image itself, since a chat lets no image load
+  // from an address the page made for one.
   if (kind === 'image' && servedAs(name, kind) === DOWNLOAD) {
-    url = URL.createObjectURL(new Blob([await (await fetch(url)).arrayBuffer()], { type: 'image/svg+xml' }));
+    const image = new Blob([await (await fetch(url)).arrayBuffer()], { type: 'image/svg+xml' });
+    url = await new Promise((done) => {
+      const reader = new FileReader();
+      reader.addEventListener('load', () => done(reader.result));
+      reader.readAsDataURL(image);
+    });
   }
   return { name, kind, hash, url };
 }
@@ -73,8 +86,12 @@ async function show(file, before) {
   let comments = before.comments;
   let finished = before.finished;
   let drafting = false;
+  let handwriting = false;
   let sending = false;
-  const permission = () => ({ commenting: !finished, resolving: false, copying: false });
+  // What the human wrote on the file by hand, to be handed to the agent
+  // with the review.
+  let written = [];
+  const permission = () => ({ commenting: !finished, resolving: false, copying: false, handwriting: !finished });
 
   const place = Object.assign(document.createElement('div'), { id: 'place' });
   const bar = Object.assign(document.createElement('div'), { id: 'bar' });
@@ -95,14 +112,17 @@ async function show(file, before) {
   document.body.replaceChildren(place, bar);
 
   Viewer.pdfjs = file.pdfjs;
-  const viewer = await Viewer.show(place, await keptAt(file), comments, permission(), { resolveLink: () => undefined });
+  Viewer.reviewTool = service + '/';
+  const viewer = await Viewer.show(place, await keptAt(file), comments, permission(), { resolveLink: () => undefined }, written);
 
   const UNSAVED = 'Save or cancel the comment you are writing first.';
+  const UNSENT = 'Send what you are writing by hand from your device first, or end writing by hand.';
   const DONE = 'Review finished. To review further, have the file shown again.';
   const ready = () => {
-    finish.disabled = drafting || sending;
+    finish.disabled = drafting || handwriting || sending;
     if (drafting) note.textContent = UNSAVED;
-    else if (note.textContent === UNSAVED) note.textContent = '';
+    else if (handwriting) note.textContent = UNSENT;
+    else if ([UNSAVED, UNSENT].includes(note.textContent)) note.textContent = '';
   };
   const done = () => {
     finish.remove();
@@ -116,13 +136,25 @@ async function show(file, before) {
     keep({ comments, finished });
   };
   viewer.on({
-    addition: ({ anchor, body }) => change([...comments, { id: crypto.randomUUID(), time: new Date().toISOString(), fileHash: file.hash, anchor, body, resolved: false }]),
-    revision: ({ id, body }) => change(comments.map((comment) => (comment.id === id ? { ...comment, body } : comment))),
-    removal: ({ id }) => change(comments.filter((comment) => comment.id !== id)),
-    resolution: ({ id, resolved }) => change(comments.map((comment) => (comment.id === id ? { ...comment, resolved } : comment))),
-    draft: ({ present }) => {
+    commentAdded: ({ anchor, body }) => change([...comments, { id: crypto.randomUUID(), time: new Date().toISOString(), fileHash: file.hash, anchor, body, resolved: false }]),
+    commentRevised: ({ id, body }) => change(comments.map((comment) => (comment.id === id ? { ...comment, body } : comment))),
+    commentRemoved: ({ id }) => change(comments.filter((comment) => comment.id !== id)),
+    commentResolved: ({ id, resolved }) => change(comments.map((comment) => (comment.id === id ? { ...comment, resolved } : comment))),
+    unsavedCommentChanged: ({ present }) => {
       drafting = present;
       ready();
+    },
+    unsavedHandwritingChanged: ({ present }) => {
+      handwriting = present;
+      ready();
+    },
+    handwritingAdded: ({ picture }) => {
+      written = [...written, { id: crypto.randomUUID(), time: new Date().toISOString(), fileHash: file.hash, picture }];
+      viewer.setHandwritings(written);
+    },
+    handwritingRemoved: ({ id }) => {
+      written = written.filter((one) => one.id !== id);
+      viewer.setHandwritings(written);
     },
   });
 
@@ -130,12 +162,18 @@ async function show(file, before) {
     note.textContent = '';
     sending = true;
     ready();
+    const pictured = written.length === 0 ? '' : written.length === 1
+      ? 'A picture follows: the file as the human saw it, with what they wrote on it by hand.'
+      : `${written.length} pictures follow: the file as the human saw it, with what they wrote on it by hand.`;
     const text = comments.length
-      ? 'The review in the annone viewer is finished. The comments, each with its anchor:\n\n' + review(file.name, comments)
-      : `The review of ${file.name} in the annone viewer is finished, with no comment.`;
+      ? 'The review in the annone viewer is finished. The comments, each with its anchor:\n\n' + review(file.name, comments) + (pictured && '\n' + pictured)
+      : pictured
+        ? `The review of ${file.name} in the annone viewer is finished. ${pictured}`
+        : `The review of ${file.name} in the annone viewer is finished, with no comment.`;
     let result;
     try {
-      result = await app.sendMessage({ role: 'user', content: [{ type: 'text', text }] });
+      const pictures = await Promise.all(written.map(async ({ picture }) => ({ type: 'image', data: await base64(picture), mimeType: picture.type })));
+      result = await app.sendMessage({ role: 'user', content: [{ type: 'text', text }, ...pictures] });
     } catch (err) {
       note.textContent = 'Not finished: ' + err.message;
       sending = false;

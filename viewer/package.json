@@ -1,6 +1,6 @@
 {
   "name": "annone",
-  "version": "2026.12.1",
+  "version": "2026.12.2",
   "description": "A viewer in which a human points at a place in a file and comments on it, for an AI to read",
   "type": "module",
   "license": "MIT",
@@ -11,6 +11,8 @@
   },
   "exports": {
     ".": "./index.js",
+    "./sealing.js": "./sealing.js",
+    "./fitting.js": "./fitting.js",
     "./viewer.css": "./viewer.css",
     "./dist/annone.js": "./dist/annone.js"
   },
@@ -20,6 +22,12 @@
     "index.js",
     "comments.js",
     "extension.js",
+    "sealing.js",
+    "fitting.js",
+    "picture.js",
+    "part.js",
+    "writing.js",
+    "handwriting.js",
     "element.js",
     "renderers",
     "viewer.css",
@@ -31,8 +39,10 @@
     "prepack": "node build.mjs && cp ../LICENSE LICENSE"
   },
   "dependencies": {
+    "html-to-image": "2.3.99",
     "markdown-it": "^14.1.0",
-    "pdfjs-dist": "6.5.438"
+    "pdfjs-dist": "6.5.438",
+    "qrcode-generator": "2.0.4"
   },
   "devDependencies": {
     "esbuild": "^0.25.0",

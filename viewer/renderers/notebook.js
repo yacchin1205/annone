@@ -1,5 +1,6 @@
 import { element } from '../element.js';
 import { extension } from '../extension.js';
+import { sheetOf } from '../part.js';
 import { markdown } from './markdown.js';
 import { copyFile, lined, where as whereLines } from './text.js';
 
@@ -168,5 +169,6 @@ export async function render(view) {
       if (anchor.lines === undefined) return part.element;
       return part.reveal ? part.reveal(anchor.lines) : null;
     },
+    toWriteOn: () => sheetOf(view.content),
   };
 }
