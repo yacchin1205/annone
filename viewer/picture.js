@@ -1,10 +1,41 @@
 import { toCanvas } from 'html-to-image';
-import { fitted } from './fitting.js';
 
-// A part of the file is pictured as the human sees the file: a box in the
-// window's coordinates, which may reach beyond the window. What is drawn
-// is a copy of that part alone, since a file may be a hundred times as
-// long as the part, and copying all of it to draw the part takes as long.
+// The pictures of a part of the file that a device is handed to write on.
+// A kind makes the picture of its own part, with one of these or by
+// itself: it is of the file, so what the page shows over the file, a
+// comment's mark, what is selected, is not in it.
+
+// What an element draws, an image, a canvas or a video's frame, at the
+// size it is shown, on white.
+export function elementToCanvas(element) {
+  const { width, height } = element.getBoundingClientRect();
+  const ratio = window.devicePixelRatio;
+  const made = Object.assign(document.createElement('canvas'), { width: Math.round(width * ratio), height: Math.round(height * ratio) });
+  const c = made.getContext('2d');
+  c.fillStyle = '#fff';
+  c.fillRect(0, 0, made.width, made.height);
+  c.drawImage(element, 0, 0, made.width, made.height);
+  return made;
+}
+
+// Of a file that runs on, a text or a notebook, a sheet's worth from where
+// the window begins: as wide as the file is shown, as high as a sheet of
+// paper that wide and no less than the window shows, and no further than
+// the file goes. The browser gives no picture of what it lays out, so the
+// sheet is laid out again beside the page and drawn from that, without
+// the classes the kind marks the file with. What is laid out again is that
+// sheet alone, not the file: a file may be a hundred times as long, and
+// copying all of it takes as long.
+export function sheetToCanvas(content, marks) {
+  const at = content.getBoundingClientRect();
+  const high = Math.max(content.clientHeight, content.clientWidth * Math.SQRT2);
+  return partToCanvas(content, marks, {
+    left: at.left + content.clientLeft,
+    top: at.top + content.clientTop,
+    width: content.clientWidth,
+    height: Math.min(high, content.scrollHeight - content.scrollTop),
+  });
+}
 
 const blank = 'height: 0; min-height: 0; margin: 0; padding: 0; border: 0; overflow: hidden;';
 
@@ -13,7 +44,7 @@ const MISSING_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="
 const MISSING = new Blob([MISSING_SVG], { type: 'image/svg+xml' });
 const MISSING_URL = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(MISSING_SVG);
 
-export async function picture(content, part) {
+async function partToCanvas(content, marks, part) {
   const { top } = part;
   const bottom = top + part.height;
   // What is laid out in a line stays with its line; of what is stacked,
@@ -26,14 +57,11 @@ export async function picture(content, part) {
   // made as high as keeps what follows where it is seen.
   const blanks = [];
   const copy = (original) => {
-    let made = original.cloneNode(false);
-    if (original instanceof HTMLCanvasElement) {
-      made.getContext('2d').drawImage(original, 0, 0);
-    } else if (original instanceof HTMLVideoElement) {
-      made = Object.assign(document.createElement('canvas'), { width: original.videoWidth, height: original.videoHeight, className: original.className });
-      made.style.cssText = `width: ${original.clientWidth}px; height: ${original.clientHeight}px;`;
-      made.getContext('2d').drawImage(original, 0, 0);
-    }
+    const made = original.cloneNode(false);
+    made.classList.remove(...marks);
+    // Whether a box is checked is not written in the element, and what
+    // draws the picture goes by what is written.
+    if (original instanceof HTMLInputElement) made.toggleAttribute('checked', original.checked);
     let left = original === content;
     for (const child of original.childNodes) {
       if (child.nodeType === Node.TEXT_NODE) made.append(child.cloneNode());
@@ -85,7 +113,7 @@ export async function picture(content, part) {
     // itself shows are read: what a frame holds names what the frame kept
     // from loading, and the picture is not to load it in the frame's stead.
     const shown = new Set(images.map((image) => image.currentSrc));
-    return await fitted(await toCanvas(frame, {
+    return await toCanvas(frame, {
       width: part.width,
       height: part.height,
       pixelRatio: window.devicePixelRatio,
@@ -94,7 +122,7 @@ export async function picture(content, part) {
       skipFonts: true,
       resources: { resolve: ({ url }) => (shown.has(url) || url.startsWith('data:') ? undefined : MISSING) },
       imagePlaceholder: MISSING_URL,
-    }), true);
+    });
   } finally {
     frame.remove();
   }

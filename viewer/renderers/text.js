@@ -1,8 +1,16 @@
 import { element } from '../element.js';
 import { extension } from '../extension.js';
-import { sheetOf } from '../part.js';
+import { sheetToCanvas } from '../picture.js';
+
+// The classes a comment and what is selected are marked with, in every
+// kind that is shown as lines.
+export const MARKS = ['has', 'sel'];
 
 export const hint = () => 'Click a line number to comment on it; shift-click to extend the range.';
+
+export const describeAnchor = () => 'In a text it is `lines: [first, last]`, counted from 1.';
+
+export const mediaType = () => 'text/plain; charset=utf-8';
 
 // A text is told by its name alone, as every kind is: what a file holds is
 // not looked into. A text under another name is shown as one where the
@@ -139,6 +147,6 @@ export async function render(view) {
   return {
     mark: (anchor) => text.mark(anchor.lines),
     reveal: (anchor) => text.reveal(anchor.lines),
-    toWriteOn: () => sheetOf(view.content),
+    toCanvas: () => sheetToCanvas(view.content, MARKS),
   };
 }

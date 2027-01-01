@@ -60,7 +60,7 @@
   <text x="620" y="220">Keeps nothing: the file and the comments</text>
   <text x="620" y="242">are those of the application that uses it,</text>
   <text x="620" y="264">which also says what the human may do.</text>
-  <text x="620" y="296">Gives a picture of a part of the file as shown.</text>
+  <text x="620" y="296">Gives a picture of a part of the file.</text>
 
   <!-- Another application that uses the Viewer and the Review tool -->
   <rect class="other" x="600" y="440" width="330" height="70" rx="10"/>

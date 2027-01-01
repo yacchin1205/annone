@@ -129,3 +129,14 @@
 .annone .output .error td.c { color: #a00; }
 .annone .output img { display: block; max-width: 100%; }
 .annone .output iframe.html { display: block; width: 100%; height: 4em; border: 0; }
+/* A model has no height of its own, and no least height either: it asks
+   for three to its width's four and gives way to the room there is, since
+   three views cut off are of no use. The drawing lies in that room and
+   does not make it, or it would keep the room at its own size. */
+.annone .content.model { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.annone .model-view { position: relative; flex: 1 1 auto; min-height: 0; aspect-ratio: 4 / 3; background: #fff; }
+.annone .model-view canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: none; }
+/* The names' holder is as large as the drawing, not of no size: a picture of what is shown leaves out what has no place in it. */
+.annone .model-view .labels { position: absolute; inset: 0; pointer-events: none; }
+.annone .model-view .labels span { position: absolute; font: 13px system-ui, sans-serif; color: #333; pointer-events: none; }
+.annone .model-view .labels .axis { font-weight: bold; transform: translate(-50%, -50%); }

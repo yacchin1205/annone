@@ -14,7 +14,8 @@
     "./sealing.js": "./sealing.js",
     "./fitting.js": "./fitting.js",
     "./viewer.css": "./viewer.css",
-    "./dist/annone.js": "./dist/annone.js"
+    "./dist/annone.js": "./dist/annone.js",
+    "./dist/model.js": "./dist/model.js"
   },
   "unpkg": "./dist/annone.js",
   "jsdelivr": "./dist/annone.js",
@@ -30,6 +31,7 @@
     "handwriting.js",
     "element.js",
     "renderers",
+    "model",
     "viewer.css",
     "dist"
   ],
@@ -42,7 +44,8 @@
     "html-to-image": "2.3.99",
     "markdown-it": "^14.1.0",
     "pdfjs-dist": "6.5.438",
-    "qrcode-generator": "2.0.4"
+    "qrcode-generator": "2.0.4",
+    "three": "0.188.0"
   },
   "devDependencies": {
     "esbuild": "^0.25.0",

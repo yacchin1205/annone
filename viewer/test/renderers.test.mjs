@@ -26,6 +26,7 @@ test('a kind is told by the name of a file, whatever its case, and a name that t
     ['demo.mp4', 'media'],
     ['talk.MP3', 'media'],
     ['paper.pdf', 'pdf'],
+    ['bracket.STL', 'model'],
     ['work.ipynb', 'notebook'],
     ['report.md', 'markdown'],
     ['notes.txt', 'text'],
@@ -35,6 +36,30 @@ test('a kind is told by the name of a file, whatever its case, and a name that t
     ['LICENSE', 'other'],
     ['data.bin', 'other'],
   ]) assert.equal(Viewer.kindOf(name), expected, name);
+});
+
+test('each kind says what the anchor of a comment is in it, in a sentence of its own', () => {
+  const said = ['image', 'markdown', 'media', 'model', 'notebook', 'other', 'pdf', 'text'].map(Viewer.describeAnchor);
+  for (const sentence of said) assert.match(sentence, /^In an? .+\.$/);
+  assert.equal(new Set(said).size, said.length);
+});
+
+test('each kind says the type of a file as it reads the file, and none for a name it has no type for', () => {
+  for (const [name, kind, expected] of [
+    ['notes.txt', 'text', 'text/plain; charset=utf-8'],
+    ['page.html', 'text', 'text/plain; charset=utf-8'],
+    ['report.md', 'markdown', 'text/plain; charset=utf-8'],
+    ['work.ipynb', 'notebook', 'text/plain; charset=utf-8'],
+    ['figure.PNG', 'image', 'image/png'],
+    ['figure.svg', 'image', 'image/svg+xml'],
+    ['paper.pdf', 'pdf', 'application/pdf'],
+    ['demo.mp4', 'media', 'video/mp4'],
+    ['talk.MP3', 'media', 'audio/mpeg'],
+    ['bracket.stl', 'model', 'model/stl'],
+    ['data.bin', 'other', 'application/octet-stream'],
+    ['LICENSE', 'image', undefined],
+    ['LICENSE', 'media', undefined],
+  ]) assert.equal(Viewer.mediaTypeOf(kind, name), expected, `${name} as ${kind}`);
 });
 
 test('the lines of a text are those it has, the empty ones too, without one for its final newline', () => {

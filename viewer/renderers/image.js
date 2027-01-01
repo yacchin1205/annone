@@ -1,12 +1,16 @@
 import { element } from '../element.js';
 import { extension } from '../extension.js';
-import { wholeOf } from '../part.js';
+import { elementToCanvas } from '../picture.js';
 
 const TYPES = new Map([['.png', 'image/png'], ['.jpg', 'image/jpeg'], ['.jpeg', 'image/jpeg'], ['.gif', 'image/gif'], ['.webp', 'image/webp'], ['.svg', 'image/svg+xml'], ['.bmp', 'image/bmp'], ['.avif', 'image/avif']]);
 
 export const shows = (name) => TYPES.has(extension(name));
 
 export const hint = () => 'Click a spot, or drag over an area, to comment on it.';
+
+export const describeAnchor = () => 'In an image it is `point: [x, y]` or `rect: [x, y, width, height]`, in fractions of the picture from its left and its top.';
+
+export const mediaType = (name) => TYPES.get(extension(name));
 
 const percent = (v) => Math.round(v * 100) + '%';
 
@@ -142,6 +146,6 @@ export function render(view) {
   return {
     mark: (anchor, resolved) => mark(canvas, anchor, resolved),
     reveal: () => canvas,
-    toWriteOn: () => wholeOf(canvas),
+    toCanvas: () => elementToCanvas(image),
   };
 }

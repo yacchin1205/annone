@@ -47,3 +47,25 @@ export function pdf(text) {
   out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n` + offsets.map((o) => String(o).padStart(10, '0') + ' 00000 n \n').join('');
   return out + `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
 }
+
+// A model whose sides differ, so that a side shown as another is told: a
+// slab 40 by 20 by 10 on the plane of x and y, with a block 10 by 10 by 15
+// standing on it at the corner of least x and y. Seen from the front, which
+// looks along y, the block is at the left; seen from the right, which looks
+// against x, it is at the left too, the front of the model being there.
+export function bracket() {
+  const box = ([x0, y0, z0], [x1, y1, z1]) => {
+    const p = (x, y, z) => [x ? x1 : x0, y ? y1 : y0, z ? z1 : z0];
+    const face = (n, a, b, c, d) => [[n, a, b, c], [n, a, c, d]];
+    return [
+      ...face([0, 0, -1], p(0, 0, 0), p(0, 1, 0), p(1, 1, 0), p(1, 0, 0)), ...face([0, 0, 1], p(0, 0, 1), p(1, 0, 1), p(1, 1, 1), p(0, 1, 1)),
+      ...face([0, -1, 0], p(0, 0, 0), p(1, 0, 0), p(1, 0, 1), p(0, 0, 1)), ...face([0, 1, 0], p(0, 1, 0), p(0, 1, 1), p(1, 1, 1), p(1, 1, 0)),
+      ...face([-1, 0, 0], p(0, 0, 0), p(0, 0, 1), p(0, 1, 1), p(0, 1, 0)), ...face([1, 0, 0], p(1, 0, 0), p(1, 1, 0), p(1, 1, 1), p(1, 0, 1)),
+    ];
+  };
+  const faces = [...box([0, 0, 0], [40, 20, 10]), ...box([0, 0, 10], [10, 10, 25])];
+  const file = Buffer.alloc(84 + faces.length * 50);
+  file.writeUInt32LE(faces.length, 80);
+  faces.forEach((corners, i) => corners.flat().forEach((value, j) => file.writeFloatLE(value, 84 + i * 50 + j * 4)));
+  return file;
+}

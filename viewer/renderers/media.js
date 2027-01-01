@@ -1,6 +1,6 @@
 import { element } from '../element.js';
 import { extension } from '../extension.js';
-import { wholeOf } from '../part.js';
+import { elementToCanvas, sheetToCanvas } from '../picture.js';
 
 const VIDEO = new Map([['.mp4', 'video/mp4'], ['.m4v', 'video/mp4'], ['.webm', 'video/webm'], ['.mov', 'video/quicktime']]);
 const AUDIO = new Map([['.mp3', 'audio/mpeg'], ['.wav', 'audio/wav'], ['.m4a', 'audio/mp4'], ['.aac', 'audio/aac'], ['.ogg', 'audio/ogg'], ['.oga', 'audio/ogg'], ['.opus', 'audio/ogg'], ['.flac', 'audio/flac']]);
@@ -10,6 +10,10 @@ const AUDIO = new Map([['.mp3', 'audio/mpeg'], ['.wav', 'audio/wav'], ['.m4a', '
 export const shows = (name) => VIDEO.has(extension(name)) || AUDIO.has(extension(name));
 
 export const hint = () => 'Pause where you want to comment; the comment is at that moment.';
+
+export const describeAnchor = () => 'In a video or a sound it is `time`, in seconds.';
+
+export const mediaType = (name) => VIDEO.get(extension(name)) ?? AUDIO.get(extension(name));
 
 function clock(seconds) {
   const minutes = Math.floor(seconds / 60);
@@ -35,7 +39,8 @@ export function render(view) {
       media.currentTime = anchor.time;
       return media;
     },
-    // The frame the video is stopped at.
-    toWriteOn: () => wholeOf(media),
+    // The frame the video is stopped at. A sound draws nothing: of it, as
+    // of a file that is not shown, the device is handed what the page says.
+    toCanvas: () => (media instanceof HTMLVideoElement ? elementToCanvas(media) : sheetToCanvas(view.content, [])),
   };
 }

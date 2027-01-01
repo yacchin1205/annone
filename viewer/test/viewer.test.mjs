@@ -8,7 +8,8 @@ import { createServer } from 'node:http';
 import { mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { fileURLToPath } from 'node:url';
-import { pdf, wav, webm } from '../../test/files.mjs';
+import { bracket, pdf, wav, webm } from '../../test/files.mjs';
+import { sameAsDrawn, drawnNow } from '../../test/as-drawn.mjs';
 import { digest, keyPair, proof, sealing, secret, TO_DEVICE, TO_VIEW } from '../sealing.js';
 
 const root = new URL('..', import.meta.url);
@@ -76,6 +77,9 @@ before(async () => {
     } else if (path === '/annone.js') {
       res.setHeader('content-type', 'text/javascript');
       res.end(readFileSync(new URL('dist/annone.js', root)));
+    } else if (path === '/model.js') {
+      res.setHeader('content-type', 'text/javascript');
+      res.end(readFileSync(new URL('dist/model.js', root)));
     } else if (path === '/application.css') {
       res.setHeader('content-type', 'text/css');
       res.end('#place { height: 700px; } body:has(#caption) { padding-top: 3em; } #caption { position: fixed; left: 0; right: 0; top: 0; margin: 0; padding: .7em 1em; background: rgba(0, 0, 0, .85); color: #fff; font: 18px system-ui, sans-serif; z-index: 10; }');
@@ -680,6 +684,7 @@ test('the human gets a short-lived address of the review tool, and the device th
   await line(long, 300).scrollIntoViewIfNeeded();
   await seen(line(long, 300));
   assert.equal(pairings.get(tablet.id).pictures.device, undefined, 'nothing is handed before the human says so');
+  const saw = await drawnNow(page, long, long);
   await accept(page);
   await seen(byHand(page).getByText('Your device has the part of the file to write on.'));
 
@@ -688,6 +693,7 @@ test('the human gets a short-lived address of the review tool, and the device th
   // scrolled to, and on beyond what the window shows.
   const handed = await tablet.handed();
   assert.equal(handed.type, 'image/png');
+  await sameAsDrawn(page, handed, saw);
   const [seenAs, drawn] = await page.evaluate(async (bytes) => {
     const picture = await createImageBitmap(new Blob([new Uint8Array(bytes)], { type: 'image/png' }));
     const content = document.querySelector('#place article');
@@ -706,7 +712,7 @@ test('the human gets a short-lived address of the review tool, and the device th
   await shown(page);
 });
 
-test('the device is handed a table a notebook printed as the human sees it, and nothing the table names is loaded for that', async (t) => {
+test('the device is handed a table a notebook printed with the figure beside it, and nothing the table names is loaded for that', async (t) => {
   // A figure the frame shows, and an image it keeps from loading.
   const figure = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><rect width="200" height="100"/></svg>');
   const printed = `<table><tr><td>in a table</td></tr></table><img src="${figure}"><img src="/elsewhere/image.png">`;
@@ -731,6 +737,52 @@ test('the device is handed a table a notebook printed as the human sees it, and 
   await shown(page);
 });
 
+test('the device is handed a Markdown page as it is drawn, a checked box checked', async (t) => {
+  const page = await show(t, 'report.md', '# Report\n\nA paragraph with *emphasis* and `code`.\n\n- [x] done\n- [ ] not done\n\n| name | value |\n|:-----|------:|\n| a | 1 |\n\n```py\nreturn 1\n```\n');
+  const report = file(page, 'report.md');
+  await seen(report.getByRole('heading', { name: 'Report' }));
+  await page.getByRole('button', { name: 'Write by hand' }).click();
+  const tablet = await device(await address(page));
+  const saw = await drawnNow(page, report, report);
+  await accept(page);
+  await sameAsDrawn(page, await tablet.handed(), saw);
+  await shown(page);
+});
+
+for (const [name, content, type, anchor, the, choose] of [
+  ['notes.txt', 'one\ntwo\nthree\nfour\nfive\n', 'text/plain', { lines: [2, 2] }, (page) => file(page, 'notes.txt'), (page) => line(file(page, 'notes.txt'), 4).click()],
+  ['figure.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200"><rect width="400" height="200" fill="#def"/></svg>', 'image/svg+xml', { point: [0.25, 0.5] }, (page) => file(page, 'figure.svg').getByRole('img', { name: 'figure.svg' }), async (page) => {
+    const box = await file(page, 'figure.svg').getByRole('img', { name: 'figure.svg' }).boundingBox();
+    await page.mouse.click(box.x + box.width * 0.75, box.y + box.height / 2);
+  }],
+  ['paper.pdf', pdf('Hello annone'), 'application/pdf', { page: 1, point: [0.25, 0.5] }, (page) => file(page, 'paper.pdf').locator('canvas'), async (page) => {
+    const box = await file(page, 'paper.pdf').locator('canvas').boundingBox();
+    await page.mouse.click(box.x + box.width * 0.75, box.y + box.height / 2);
+  }],
+]) {
+  test(`the device is handed ${name} without what the page shows over it: the mark of a comment, and the place chosen for the next`, async (t) => {
+    // The file with nothing over it, to hold the picture against.
+    const bare = await show(t, name, content, { type });
+    await seen(the(bare));
+    await bare.getByRole('button', { name: 'Write by hand' }).click();
+    await seen(byHand(bare));
+    const drawn = await drawnNow(bare, the(bare), file(bare, name));
+    await shown(bare);
+
+    const page = await show(t, name, content, { type, comments: [comment('c1', anchor, 'on a place')] });
+    await seen(the(page));
+    await page.getByRole('button', { name: 'Write by hand' }).click();
+    const tablet = await device(await address(page));
+    await seen(byHand(page).getByText('A device has read the code.'));
+    await choose(page);
+    const marked = await drawnNow(page, the(page), file(page, name));
+    assert.notDeepEqual(marked.seen, drawn.seen, 'the page shows the mark and the place chosen');
+    await accept(page);
+    await sameAsDrawn(page, await tablet.handed(), drawn);
+    await shown(page);
+  });
+}
+
 // How large a picture is, and the colour at a spot of it.
 const pictured = async (page, picture, x, y) => page.evaluate(async ([bytes, type, px, py]) => {
   const bitmap = await createImageBitmap(new Blob([new Uint8Array(bytes)], { type }));
@@ -746,8 +798,11 @@ test('the device is handed an image whole, though the window cuts it off', async
   await seen(file(page, 'tall.svg').getByRole('img', { name: 'tall.svg' }));
   await page.getByRole('button', { name: 'Write by hand' }).click();
   const tablet = await device(await address(page));
+  const saw = await drawnNow(page, file(page, 'tall.svg').getByRole('img', { name: 'tall.svg' }), file(page, 'tall.svg'));
   await accept(page);
-  const handed = await pictured(page, await tablet.handed(), 300, 1550);
+  const picture = await tablet.handed();
+  await sameAsDrawn(page, picture, saw);
+  const handed = await pictured(page, picture, 300, 1550);
   assert.deepEqual([handed.width, handed.height], [600, 1600]);
   assert.deepEqual(handed.colour, [255, 0, 0], 'its foot, which the window does not show');
   await shown(page);
@@ -762,9 +817,129 @@ test('the device is handed the page of a PDF that the human is at, whole', async
   assert.notDeepEqual([Math.round(width), Math.round(height)], [Math.round(window.width), Math.round(window.height)], 'the page is not as large as the window');
   await page.getByRole('button', { name: 'Write by hand' }).click();
   const tablet = await device(await address(page));
+  const saw = await drawnNow(page, drawing, file(page, 'paper.pdf'));
   await accept(page);
-  const handed = await pictured(page, await tablet.handed(), 0, 0);
+  const picture = await tablet.handed();
+  await sameAsDrawn(page, picture, saw);
+  const handed = await pictured(page, picture, 0, 0);
   assert.ok(Math.abs(handed.width - width) <= 1 && Math.abs(handed.height - height) <= 1, `${handed.width} × ${handed.height}, and the page ${width} × ${height}`);
+  await shown(page);
+});
+
+// Where the model is drawn in each quarter of the place it is shown in,
+// and how much of it in the left and the right third of its upper part:
+// told by its edges, which are dark, as neither its faces, the axes beside
+// it nor the ground are.
+const drawnIn = (page) => page.evaluate(() => {
+  const shown = document.querySelector('#place canvas');
+  const copy = new OffscreenCanvas(shown.width, shown.height);
+  const c = copy.getContext('2d', { willReadFrequently: true });
+  c.drawImage(shown, 0, 0);
+  const [w, h] = [shown.width / 2, shown.height / 2];
+  const quarter = (column, row) => {
+    const { data } = c.getImageData(column * w, row * h, w, h);
+    const filled = [];
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const [r, g, b] = data.subarray((y * Math.floor(w) + x) * 4);
+        if (r < 150 && Math.max(r, g, b) - Math.min(r, g, b) < 40) filled.push([x, y]);
+      }
+    }
+    if (filled.length === 0) return { filled: 0 };
+    const xs = filled.map(([x]) => x);
+    const ys = filled.map(([, y]) => y);
+    const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    const upper = filled.filter(([, y]) => y < top + (bottom - top) * 0.4);
+    return { filled: filled.length, width: right - left, height: bottom - top, upperLeft: upper.filter(([x]) => x < left + (right - left) / 3).length, upperRight: upper.filter(([x]) => x > right - (right - left) / 3).length };
+  };
+  return { top: quarter(0, 0), none: quarter(1, 0), front: quarter(0, 1), right: quarter(1, 1) };
+});
+
+test('the human sees a model for a 3D printer from any side and in three views, each side as a drawing shows it', async (t) => {
+  const page = await show(t, 'bracket.stl', bracket());
+  const model = file(page, 'bracket.stl');
+  // From any side: the model is drawn, with its axes named.
+  await seen(model.locator('canvas'));
+  for (const axis of ['X', 'Y', 'Z']) await seen(model.getByText(axis, { exact: true }));
+  const any = await drawnIn(page);
+  assert.ok(any.top.filled + any.front.filled + any.right.filled + any.none.filled > 500, 'the model is drawn');
+  // Turned by dragging, it is seen from another side.
+  const before = await page.locator('#place canvas').screenshot();
+  const at = await model.locator('canvas').boundingBox();
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(at.x + at.width / 2 + 150, at.y + at.height / 2 + 40, { steps: 5 });
+  await page.mouse.up();
+  assert.notDeepEqual(await page.locator('#place canvas').screenshot(), before, 'the model turned');
+
+  // In three views, each says which side it is and how the axes run in it.
+  await page.getByRole('button', { name: 'Three views' }).click();
+  for (const side of ['Top: X →, Y ↑', 'Front: X →, Z ↑', 'Right: Y →, Z ↑']) await seen(model.getByText(side, { exact: true }));
+  const three = await drawnIn(page);
+  assert.equal(three.none.filled, 0, 'the quarter beside the top is empty');
+  // The top is the slab's 40 by 20; the front and the right are to the same scale.
+  assert.ok(Math.abs(three.top.width / three.top.height - 2) < 0.1, `the top: ${JSON.stringify(three.top)}`);
+  assert.ok(Math.abs(three.front.width - three.top.width) <= 2 && Math.abs(three.right.width - three.top.height) <= 2, `one scale: ${JSON.stringify(three)}`);
+  // The block stands at the left of the front, and at the left of the
+  // right side, where the front of the model is.
+  assert.ok(three.front.upperLeft > 0 && three.front.upperRight === 0, `the front: ${JSON.stringify(three.front)}`);
+  assert.ok(three.right.upperLeft > 0 && three.right.upperRight === 0, `the right: ${JSON.stringify(three.right)}`);
+  // In a place as low as a chat gives a file, the three views are all in
+  // sight still, smaller.
+  await page.evaluate(() => { document.getElementById('place').style.height = '300px'; });
+  await page.waitForFunction(() => document.querySelector('#place canvas').clientHeight < 300);
+  const [drawing, room] = await page.evaluate(() => [document.querySelector('#place canvas').getBoundingClientRect().bottom, document.querySelector('#place article').getBoundingClientRect().bottom]);
+  assert.ok(drawing <= room, `the drawing ends at ${drawing}, and the room for the file at ${room}`);
+  const low = await drawnIn(page);
+  assert.ok(low.top.filled > 0 && low.front.upperLeft > 0 && low.right.upperLeft > 0, `the three views in a low place: ${JSON.stringify(low)}`);
+  await shown(page);
+});
+
+test('the device is handed the views of a model as they are drawn, each named with its axes', async (t) => {
+  const page = await show(t, 'bracket.stl', bracket());
+  const model = file(page, 'bracket.stl');
+  await page.getByRole('button', { name: 'Three views' }).click();
+  await seen(model.getByText('Front: X →, Z ↑', { exact: true }));
+  // The place is low, as a chat's is, and the model has given way to it:
+  // the picture is of the model as it is drawn there, not as it would be
+  // with room to spare.
+  await page.evaluate(() => { document.getElementById('place').style.height = '300px'; });
+  await page.waitForFunction(() => document.querySelector('#place canvas').clientHeight < 300);
+  const shownAs = await page.locator('#place .model-view').boundingBox();
+  await page.getByRole('button', { name: 'Write by hand' }).click();
+  const tablet = await device(await address(page));
+  const saw = await drawnNow(page, page.locator('#place .model-view'), model);
+  await accept(page);
+  // The picture is all of what is shown, the model in it as on the page:
+  // here its front, in the lower left quarter, with the block at its left.
+  const picture = await tablet.handed();
+  const drawn = await page.evaluate(async ([bytes, type]) => {
+    const bitmap = await createImageBitmap(new Blob([new Uint8Array(bytes)], { type }));
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const c = canvas.getContext('2d');
+    c.drawImage(bitmap, 0, 0);
+    const [w, h] = [Math.floor(bitmap.width / 2), Math.floor(bitmap.height / 2)];
+    const { data } = c.getImageData(0, h, w, h);
+    const dark = [];
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const [r, g, b] = data.subarray((y * w + x) * 4);
+        if (r < 150 && Math.max(r, g, b) - Math.min(r, g, b) < 40) dark.push([x, y]);
+      }
+    }
+    // The name of the view is written at its upper left corner, above the model.
+    const named = dark.filter(([x, y]) => x < 160 && y < 24).length;
+    const model = dark.filter(([, y]) => y >= 24);
+    const xs = model.map(([x]) => x);
+    const ys = model.map(([, y]) => y);
+    const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    const upper = model.filter(([, y]) => y < top + (bottom - top) * 0.4);
+    return { width: bitmap.width, height: bitmap.height, named, left: upper.filter(([x]) => x < left + (right - left) / 3).length, right: upper.filter(([x]) => x > right - (right - left) / 3).length };
+  }, [Array.from(new Uint8Array(await picture.arrayBuffer())), picture.type]);
+  assert.ok(Math.abs(drawn.width - shownAs.width) <= 1 && Math.abs(drawn.height - shownAs.height) <= 1, `${drawn.width} × ${drawn.height}, and what is shown ${shownAs.width} × ${shownAs.height}`);
+  await sameAsDrawn(page, picture, saw);
+  assert.ok(drawn.left > 0 && drawn.right === 0, `the front in the picture: ${JSON.stringify(drawn)}`);
+  assert.ok(drawn.named > 50, `the front is named in the picture: ${JSON.stringify(drawn)}`);
   await shown(page);
 });
 
@@ -867,11 +1042,14 @@ test('the browser complained of nothing but the script and the image it kept a n
     "Blocked script execution in 'about:srcdoc' because the document's frame is sandboxed and the 'allow-scripts' permission is not set.",
     `Loading the image '${origin}/elsewhere/image.png' violates the following Content Security Policy directive: "img-src data:". The action has been blocked.`,
   ];
-  // Picturing an image or the page of a PDF, the library that draws the
-  // picture sets a style on its own copy, which the page's policy reports
-  // and which the picture does not need: once in each of the three tests
-  // that picture one.
+  // Picturing what has a style of its own, an image, the page of a PDF or
+  // a model with the names of its views, the library that draws the
+  // picture sets that style on its own copy, which the page's policy
+  // reports and which the picture does not need.
   const styled = (c) => c.startsWith("Applying inline style violates the following Content Security Policy directive 'style-src 'self''.");
-  assert.deepEqual(complaints.filter((c) => !kept.includes(c) && !styled(c)), []);
-  assert.equal(complaints.filter(styled).length, 3);
+  // A model is drawn by the graphics card, and what is drawn there is read
+  // back to picture it, here and for the device: the browser says that
+  // this is slow.
+  const readBack = (c) => c.includes('GPU stall due to ReadPixels');
+  assert.deepEqual(complaints.filter((c) => !kept.includes(c) && !styled(c) && !readBack(c)), []);
 });
