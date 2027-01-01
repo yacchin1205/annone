@@ -6,3 +6,4 @@ h3 { font-size: 1em; margin-top: 1.5em; }
 table { border-collapse: collapse; }
 th, td { border: 1px solid #ccc; padding: .3em .6em; text-align: left; vertical-align: top; }
 code { font-family: ui-monospace, monospace; font-size: .95em; }
+img { max-width: 100%; height: auto; border: 1px solid #ccc; }
