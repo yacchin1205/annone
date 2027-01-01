@@ -72,9 +72,10 @@ writeFileSync('dist/assets/write.html', `<!doctype html>
 `);
 
 // The service's own pages, for a human who follows the view's link to it:
-// what annone is, and the privacy policy as the repository has it.
-const page = (title, body) => `<!doctype html>
-<html lang="en">
+// what annone is and how it is added to a chat, and the privacy policy,
+// each as the repository has it.
+const page = (title, body, lang = 'en') => `<!doctype html>
+<html lang="${lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -87,5 +88,40 @@ ${body}</main>
 </body>
 </html>
 `;
-writeFileSync('dist/assets/index.html', page('annone', readFileSync('index.html', 'utf8')));
+// The front page is the README's part for those who use annone in a chat,
+// up to where it turns to developers, in each language the README is in.
+// What the README names beside itself is named here where the service
+// has it; a name this does not know stops the build, since it would lead
+// nowhere on the page.
+const REPOSITORY = 'https://github.com/yacchin1205/annone/blob/main/';
+const HERE = { 'README.md': '/', 'README.ja.md': '/ja', 'README.md#for-developers': REPOSITORY + 'server/README.md#for-developers', '../PRIVACY.md': '/privacy', 'demo.jpg': '/demo.jpg' };
+function front(readme, developers) {
+  const source = readFileSync(readme, 'utf8');
+  const at = source.indexOf(`\n## ${developers}\n`);
+  if (at < 0) throw new Error(`${readme} has no section "${developers}" to end the front page at`);
+  // The README is the repository's own, and sets the size of a picture in
+  // HTML, which Markdown has no way to say.
+  const md = markdownit({ html: true });
+  const here = (name) => {
+    if (/^[a-z]+:/.test(name)) return name;
+    if (!(name in HERE)) throw new Error(`${readme} names ${name}, which the front page has no address for`);
+    return HERE[name];
+  };
+  const placed = (tokens) => {
+    for (const token of tokens) {
+      for (const attr of token.attrs ?? []) {
+        if (attr[0] === 'href' || attr[0] === 'src') attr[1] = here(attr[1]);
+      }
+      if (token.type === 'html_inline' || token.type === 'html_block') {
+        token.content = token.content.replace(/\b(href|src)="([^"]*)"/g, (_, attr, name) => `${attr}="${here(name)}"`);
+      }
+      if (token.children) placed(token.children);
+    }
+    return tokens;
+  };
+  return md.renderer.render(placed(md.parse(source.slice(0, at), {})), md.options, {});
+}
+cpSync('demo.jpg', 'dist/assets/demo.jpg');
+writeFileSync('dist/assets/index.html', page('annone', front('README.md', 'For developers')));
+writeFileSync('dist/assets/ja.html', page('annone', front('README.ja.md', '開発者向け'), 'ja'));
 writeFileSync('dist/assets/privacy.html', page('annone Privacy Policy', markdownit().render(readFileSync('../PRIVACY.md', 'utf8'))));

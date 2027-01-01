@@ -305,7 +305,7 @@ test('the human writes on a model by hand in a chat, and their device is handed 
   await shown(page);
 });
 
-test('the human reaches from the view what annone is and its privacy policy', async (t) => {
+test('the human reaches from the view what annone is, how it is added to a chat, and its privacy policy, and reads the first two in Japanese too', async (t) => {
   const { page, view } = await show(t, 'notes.txt', 'one\n');
   // The view takes its height once the file is in it, and the link moves
   // with that: the human reaches for it when the file is there.
@@ -317,7 +317,21 @@ test('the human reaches from the view what annone is and its privacy policy', as
   // What the chat opens for the human, in a browser of theirs.
   const browserPage = await page.context().newPage();
   await browserPage.goto(address);
-  await browserPage.getByRole('heading', { name: 'annone' }).waitFor();
+  await browserPage.getByRole('heading', { name: 'annone Server' }).waitFor();
+  // How it is added, as the README says it, and the demo video behind its picture.
+  await browserPage.getByRole('heading', { name: 'Adding annone to ChatGPT' }).waitFor();
+  await browserPage.getByText('https://annone.opeco.link/mcp').waitFor();
+  const demo = browserPage.getByRole('link', { name: /^Demo video/ });
+  assert.equal(await demo.getAttribute('href'), 'https://youtu.be/BeC80-HCApY');
+  await browserPage.waitForFunction(() => document.querySelector('a img').naturalWidth > 0);
+  // The part for developers is the README's, not the page's.
+  assert.equal(await browserPage.getByRole('heading', { name: 'For developers' }).count(), 0);
+  await browserPage.getByRole('link', { name: '日本語' }).click();
+  await browserPage.getByRole('heading', { name: 'ChatGPT に annone を追加する' }).waitFor();
+  await browserPage.getByText('https://annone.opeco.link/mcp').waitFor();
+  assert.equal(await browserPage.getByRole('link', { name: /^デモ動画/ }).getAttribute('href'), 'https://youtu.be/BeC80-HCApY');
+  await browserPage.getByRole('link', { name: 'English' }).click();
+  await browserPage.getByRole('heading', { name: 'Adding annone to ChatGPT' }).waitFor();
   await browserPage.getByRole('link', { name: 'Privacy Policy' }).click();
   await browserPage.getByRole('heading', { name: 'annone Privacy Policy' }).waitFor();
   await browserPage.getByText('served for one hour after it is stored').waitFor();
