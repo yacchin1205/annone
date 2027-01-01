@@ -1,15 +1,15 @@
 import { element } from '../element.js';
 import { extension } from '../extension.js';
-import { sheet } from '../picture.js';
+import { sheetToCanvas } from '../picture.js';
 import { markdown } from './markdown.js';
 import { copyFile, lined, MARKS, where as whereLines } from './text.js';
 
 export const shows = (name) => extension(name) === '.ipynb';
 export const hint = () => 'Click a line number of code or of what a cell printed, or a paragraph of Markdown, to comment on it; a figure or a table by its label.';
 
-export const anchor = () => 'In a Jupyter notebook it is `cell`, counted from 1, and `part`: `source` with `lines` of the source of the cell, or `output` with `output`, counted from 1 in the cell, and `lines` of that output where it is text.';
+export const describeAnchor = () => 'In a Jupyter notebook it is `cell`, counted from 1, and `part`: `source` with `lines` of the source of the cell, or `output` with `output`, counted from 1 in the cell, and `lines` of that output where it is text.';
 
-export const type = () => 'text/plain; charset=utf-8';
+export const mediaType = () => 'text/plain; charset=utf-8';
 
 export function where(anchor) {
   if (anchor.part === 'source') return `cell ${anchor.cell}, ${whereLines(anchor)}`;
@@ -173,6 +173,6 @@ export async function render(view) {
       if (anchor.lines === undefined) return part.element;
       return part.reveal ? part.reveal(anchor.lines) : null;
     },
-    toWriteOn: () => sheet(view.content, MARKS),
+    toCanvas: () => sheetToCanvas(view.content, MARKS),
   };
 }

@@ -1,11 +1,11 @@
 import { element } from '../element.js';
-import { sheet } from '../picture.js';
+import { sheetToCanvas } from '../picture.js';
 
 export const hint = () => 'Comment on the file as a whole.';
 
-export const anchor = () => 'In a file that is not shown there is none: the comment is on the file as a whole.';
+export const describeAnchor = () => 'In a file that is not shown there is none: the comment is on the file as a whole.';
 
-export const type = () => 'application/octet-stream';
+export const mediaType = () => 'application/octet-stream';
 
 export const where = () => 'the whole file';
 
@@ -17,6 +17,6 @@ export function render(view) {
   return {
     mark: () => () => {},
     reveal: () => null,
-    toWriteOn: () => sheet(view.content, []),
+    toCanvas: () => sheetToCanvas(view.content, []),
   };
 }

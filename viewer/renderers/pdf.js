@@ -1,15 +1,15 @@
 import { element } from '../element.js';
 import { extension } from '../extension.js';
-import { drawing, sheet } from '../picture.js';
+import { elementToCanvas, sheetToCanvas } from '../picture.js';
 import { mark, pointable, scalable, where as whereOn } from './image.js';
 
 export const shows = (name) => extension(name) === '.pdf';
 
 export const hint = () => 'Click a spot of a page, or drag over an area, to comment on it.';
 
-export const anchor = () => 'In a PDF it is `page`, counted from 1, with `point: [x, y]` or `rect: [x, y, width, height]`, in fractions of the page from its left and its top, and with a rect `quote`, the text under it where there is some.';
+export const describeAnchor = () => 'In a PDF it is `page`, counted from 1, with `point: [x, y]` or `rect: [x, y, width, height]`, in fractions of the page from its left and its top, and with a rect `quote`, the text under it where there is some.';
 
-export const type = () => 'application/pdf';
+export const mediaType = () => 'application/pdf';
 
 export const where = (anchor) => `page ${anchor.page}, ${whereOn(anchor)}` + (anchor.quote === undefined ? '' : `: “${anchor.quote}”`);
 
@@ -156,7 +156,7 @@ export function render(view) {
     },
     reveal: pageOf,
     // The page the human is at; until the PDF is read there is none.
-    toWriteOn: () => (pages.length ? drawing(pages[showing(content, pages) - 1].querySelector('canvas')) : sheet(content, [])),
+    toCanvas: () => (pages.length ? elementToCanvas(pages[showing(content, pages) - 1].querySelector('canvas')) : sheetToCanvas(content, [])),
   };
 }
 

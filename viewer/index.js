@@ -9,12 +9,12 @@ export class Viewer {
     return Object.keys(renderers).find((kind) => renderers[kind].shows(name)) ?? 'other';
   }
 
-  static anchorOf(kind) {
-    return renderers[kind].anchor();
+  static describeAnchor(kind) {
+    return renderers[kind].describeAnchor();
   }
 
-  static typeOf(kind, name) {
-    return renderers[kind].type(name);
+  static mediaTypeOf(kind, name) {
+    return renderers[kind].mediaType(name);
   }
 
   static async show(place, file, given, permission, links, handwritings) {
@@ -45,7 +45,7 @@ export class Viewer {
     // is marked and found, and a picture of the part of the file to write
     // on by hand.
     let shown;
-    viewer.#handwriting = handwriting({ file, tools, comments: beside, part: () => shown.toWriteOn(), tool: Viewer.reviewTool, tell, say: (message) => { status.textContent = message; } }, handwritings, permission);
+    viewer.#handwriting = handwriting({ file, tools, comments: beside, part: () => shown.toCanvas(), tool: Viewer.reviewTool, tell, say: (message) => { status.textContent = message; } }, handwritings, permission);
     viewer.#comments = comments({
       root,
       list,

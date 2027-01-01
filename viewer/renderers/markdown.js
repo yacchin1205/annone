@@ -1,7 +1,7 @@
 import markdownit from 'markdown-it';
 import { element } from '../element.js';
 import { extension } from '../extension.js';
-import { sheet } from '../picture.js';
+import { sheetToCanvas } from '../picture.js';
 import { copier, copyFile, lined, linesOf, MARKS, selecting, where } from './text.js';
 
 export { where };
@@ -9,9 +9,9 @@ export { where };
 export const shows = (name) => ['.md', '.markdown'].includes(extension(name));
 export const hint = () => 'Click a paragraph, heading or list item to comment on it, or a line number in the source.';
 
-export const anchor = () => 'In a Markdown file it is `lines: [first, last]` of its source, counted from 1.';
+export const describeAnchor = () => 'In a Markdown file it is `lines: [first, last]` of its source, counted from 1.';
 
-export const type = () => 'text/plain; charset=utf-8';
+export const mediaType = () => 'text/plain; charset=utf-8';
 
 // An address on the web and a place in the page itself are followed as
 // they are. A path is the name of another file, which only the application
@@ -279,6 +279,6 @@ export async function render(view) {
     // The source is hidden while the page is shown: the block is what is
     // seen then.
     reveal: (anchor) => (written.hidden ? page.reveal(anchor.lines) : text.reveal(anchor.lines)),
-    toWriteOn: () => sheet(view.content, MARKS),
+    toCanvas: () => sheetToCanvas(view.content, MARKS),
   };
 }

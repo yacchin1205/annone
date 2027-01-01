@@ -69,8 +69,8 @@ The complete interface is specified as a UML class diagram in [`docs/model/viewe
 |---|---|
 | `Viewer.show(place, file, comments, permission, links, handwritings)` | Renders a file into the element `place`. Returns a promise that resolves to a viewer. |
 | `Viewer.kindOf(name)` | Returns the kind of a file based on its name: `text`, `markdown`, `image`, `pdf`, `media`, `notebook`, `model`, or `other`. A file of kind `other` is not rendered and can only be commented on as a whole. |
-| `Viewer.anchorOf(kind)` | Returns a sentence that describes the anchor of a comment in a file of the kind, for an application to pass on to whoever reads the comments. |
-| `Viewer.typeOf(kind, name)` | Returns the media type the kind reads the file as, such as `image/png` or `text/plain; charset=utf-8`, or `undefined` when the kind has no type for the name. An application that serves files may use it for `Content-Type`. |
+| `Viewer.describeAnchor(kind)` | Returns a sentence that describes the anchor of a comment in a file of the kind, for an application to pass on to whoever reads the comments. |
+| `Viewer.mediaTypeOf(kind, name)` | Returns the media type the kind reads the file as, such as `image/png` or `text/plain; charset=utf-8`, or `undefined` when the kind has no type for the name. An application that serves files may use it for `Content-Type`. |
 | `Viewer.pdfjs` | The URL where the application serves PDF.js. See [PDF.js](#pdfjs). |
 | `Viewer.reviewTool` | The URL of the review tool. See [Writing by hand](#writing-by-hand). |
 | `viewer.setComments(comments)` | Replaces the list of comments. |

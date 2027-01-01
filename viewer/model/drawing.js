@@ -130,7 +130,7 @@ export function draw(bytes) {
     element: view,
     // The model as it is drawn now, with the names written on it: a
     // picture of the drawing alone would not say which way the axes run.
-    picture() {
+    toCanvas() {
       render();
       const made = Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height });
       const c = made.getContext('2d');

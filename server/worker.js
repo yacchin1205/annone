@@ -115,7 +115,7 @@ const AFTER = 'The human now reviews it: they point at places in it and write co
 
 function shown(origin, name, { key, kind }) {
   return {
-    content: [{ type: 'text', text: `${name} is with the human for review in the annone viewer. ${AFTER} The anchor of a comment is the place it is on. ${Viewer.anchorOf(kind)}` }],
+    content: [{ type: 'text', text: `${name} is with the human for review in the annone viewer. ${AFTER} The anchor of a comment is the place it is on. ${Viewer.describeAnchor(kind)}` }],
     _meta: { annone: { name, kind, hash: key, url: `${origin}/files/${key}`, pdfjs: origin + '/pdfjs/' } },
   };
 }

@@ -7,7 +7,7 @@ import { toCanvas } from 'html-to-image';
 
 // What an element draws, an image, a canvas or a video's frame, at the
 // size it is shown, on white.
-export function drawing(element) {
+export function elementToCanvas(element) {
   const { width, height } = element.getBoundingClientRect();
   const ratio = window.devicePixelRatio;
   const made = Object.assign(document.createElement('canvas'), { width: Math.round(width * ratio), height: Math.round(height * ratio) });
@@ -26,10 +26,10 @@ export function drawing(element) {
 // the classes the kind marks the file with. What is laid out again is that
 // sheet alone, not the file: a file may be a hundred times as long, and
 // copying all of it takes as long.
-export function sheet(content, marks) {
+export function sheetToCanvas(content, marks) {
   const at = content.getBoundingClientRect();
   const high = Math.max(content.clientHeight, content.clientWidth * Math.SQRT2);
-  return picture(content, marks, {
+  return partToCanvas(content, marks, {
     left: at.left + content.clientLeft,
     top: at.top + content.clientTop,
     width: content.clientWidth,
@@ -44,7 +44,7 @@ const MISSING_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="
 const MISSING = new Blob([MISSING_SVG], { type: 'image/svg+xml' });
 const MISSING_URL = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(MISSING_SVG);
 
-async function picture(content, marks, part) {
+async function partToCanvas(content, marks, part) {
   const { top } = part;
   const bottom = top + part.height;
   // What is laid out in a line stays with its line; of what is stacked,

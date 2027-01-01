@@ -39,7 +39,7 @@ test('a kind is told by the name of a file, whatever its case, and a name that t
 });
 
 test('each kind says what the anchor of a comment is in it, in a sentence of its own', () => {
-  const said = ['image', 'markdown', 'media', 'model', 'notebook', 'other', 'pdf', 'text'].map(Viewer.anchorOf);
+  const said = ['image', 'markdown', 'media', 'model', 'notebook', 'other', 'pdf', 'text'].map(Viewer.describeAnchor);
   for (const sentence of said) assert.match(sentence, /^In an? .+\.$/);
   assert.equal(new Set(said).size, said.length);
 });
@@ -59,7 +59,7 @@ test('each kind says the type of a file as it reads the file, and none for a nam
     ['data.bin', 'other', 'application/octet-stream'],
     ['LICENSE', 'image', undefined],
     ['LICENSE', 'media', undefined],
-  ]) assert.equal(Viewer.typeOf(kind, name), expected, `${name} as ${kind}`);
+  ]) assert.equal(Viewer.mediaTypeOf(kind, name), expected, `${name} as ${kind}`);
 });
 
 test('the lines of a text are those it has, the empty ones too, without one for its final newline', () => {

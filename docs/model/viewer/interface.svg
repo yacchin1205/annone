@@ -43,8 +43,8 @@
   <text class="static" x="58" y="156">permission: Permission, links: LinkResolver,</text>
   <text class="static" x="58" y="174">handwritings: Handwriting [*]): Viewer</text>
   <text class="static" x="42" y="196">kindOf(name: String): Kind</text>
-  <text class="static" x="42" y="214">anchorOf(kind: Kind): String</text>
-  <text class="static" x="42" y="232">typeOf(kind: Kind, name: String): String [0..1]</text>
+  <text class="static" x="42" y="214">describeAnchor(kind: Kind): String</text>
+  <text class="static" x="42" y="232">mediaTypeOf(kind: Kind, name: String): String [0..1]</text>
   <text x="42" y="256">setComments(comments: Comment [*])</text>
   <text x="42" y="274">setHandwritings(handwritings: Handwriting [*])</text>
   <text x="42" y="292">setPermission(permission: Permission)</text>

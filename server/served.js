@@ -12,7 +12,7 @@ const shownOnly = (type) => type === 'text/plain; charset=utf-8'
   || type.startsWith('audio/');
 
 export function servedAs(name, kind) {
-  const type = Viewer.typeOf(kind, name);
+  const type = Viewer.mediaTypeOf(kind, name);
   if (type === undefined) throw new Error(`annone has no type to serve ${name} under`);
   return shownOnly(type) ? type : DOWNLOAD;
 }
